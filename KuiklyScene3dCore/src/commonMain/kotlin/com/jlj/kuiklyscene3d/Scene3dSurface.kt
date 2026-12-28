@@ -1,0 +1,99 @@
+package com.jlj.kuiklyscene3d
+
+import androidx.compose.runtime.Composable
+import com.jlj.kmp.scene3d.PerspectiveCamera
+import com.jlj.kmp.scene3d.Scene
+import com.tencent.kuikly.compose.extension.MakeKuiklyComposeNode
+import com.tencent.kuikly.compose.foundation.layout.fillMaxSize
+import com.tencent.kuikly.compose.ui.Modifier
+import com.tencent.kuikly.core.base.ComposeAttr
+import com.tencent.kuikly.core.base.ComposeEvent
+import com.tencent.kuikly.core.base.DeclarativeBaseView
+import com.tencent.kuikly.core.base.ViewContainer
+import com.tencent.kuikly.core.nvi.serialization.json.JSONObject
+
+/**
+ * Kuikly declarative node for the Scene3d island (`KRScene3dSurface`).
+ */
+class Scene3dSurfaceView : DeclarativeBaseView<Scene3dSurfaceAttr, Scene3dSurfaceEvent>() {
+    override fun createAttr(): Scene3dSurfaceAttr = Scene3dSurfaceAttr()
+    override fun createEvent(): Scene3dSurfaceEvent = Scene3dSurfaceEvent()
+    override fun viewName(): String = VIEW_NAME
+
+    companion object {
+        const val VIEW_NAME: String = "KRScene3dSurface"
+    }
+}
+
+class Scene3dSurfaceAttr : ComposeAttr() {
+    fun contentId(id: String): Scene3dSurfaceAttr {
+        PROP_CONTENT_ID with id
+        return this
+    }
+
+    fun playing(value: Boolean): Scene3dSurfaceAttr {
+        PROP_PLAYING with if (value) 1 else 0
+        return this
+    }
+
+    companion object {
+        const val PROP_CONTENT_ID = "contentId"
+        const val PROP_PLAYING = "playing"
+        const val DEFAULT_PLAYING = true
+    }
+}
+
+class Scene3dSurfaceEvent : ComposeEvent() {
+    fun onReady(handler: (JSONObject) -> Unit) {
+        register(ON_READY) { handler(it as? JSONObject ?: JSONObject()) }
+    }
+
+    fun onError(handler: (JSONObject) -> Unit) {
+        register(ON_ERROR) { handler(it as? JSONObject ?: JSONObject()) }
+    }
+
+    companion object {
+        const val ON_READY = "onReady"
+        const val ON_ERROR = "onError"
+    }
+}
+
+fun ViewContainer<*, *>.Scene3dSurface(init: Scene3dSurfaceView.() -> Unit) {
+    addChild(Scene3dSurfaceView(), init)
+}
+
+/**
+ * Compose entry: registers [scene]/[camera], drives native [KRScene3dSurface] frame pump.
+ */
+@Composable
+fun Scene3dSurface(
+    scene: Scene,
+    camera: PerspectiveCamera,
+    modifier: Modifier = Modifier,
+    playing: Boolean = true,
+    onReady: (() -> Unit)? = null,
+    onError: ((code: String, message: String) -> Unit)? = null,
+) {
+    val contentId = Scene3dContentRegistry.register(scene, camera)
+    MakeKuiklyComposeNode<Scene3dSurfaceView>(
+        factory = { Scene3dSurfaceView() },
+        modifier = modifier.fillMaxSize(),
+        viewUpdate = { view ->
+            view.getViewAttr().apply {
+                contentId(contentId)
+                playing(playing)
+            }
+            view.getViewEvent().apply {
+                onReady {
+                    onReady?.invoke()
+                }
+                onError { json ->
+                    onError?.invoke(
+                        json.optString("code", ""),
+                        json.optString("message", ""),
+                    )
+                }
+            }
+        },
+    )
+}

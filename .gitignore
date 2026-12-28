@@ -1,0 +1,48 @@
+.idea/
+**/.idea/
+*.iml
+.DS_Store
+**/.DS_Store
+
+# Build
+**/build/
+.gradle/
+**/local.properties
+local.properties
+*.apk
+*.aab
+*.xcuserstate
+DerivedData/
+iosApp/Pods/
+iosApp/Podfile.lock
+*.xcworkspace
+!default.xcworkspace
+**/.cxx/
+
+# Ohos local / regenerated
+ohosApp/oh_modules/
+ohosApp/.hvigor/
+ohosApp/entry/libs/
+ohosApp/entry/oh-package-lock.json5
+ohosApp/oh-package-lock.json5
+
+# Kotlin / IDE caches
+.kotlin/
+
+# Node
+node_modules/
+
+# Env / signing
+.env
+.env.*
+*.jks
+*.keystore
+*.p12
+*.pem
+
+# Logs / temp
+*.log
+*.tmp
+
+xcuserdata/
+*.xcuserdatad/
