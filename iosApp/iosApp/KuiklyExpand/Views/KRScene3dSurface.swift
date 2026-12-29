@@ -23,6 +23,9 @@ public final class KRScene3dSurface: KRView {
 
     @objc public var css_onReady: KuiklyRenderCallback?
     @objc public var css_onError: KuiklyRenderCallback?
+    @objc public var css_onPerf: KuiklyRenderCallback? {
+        didSet { syncPerfListening() }
+    }
 
     public override init(frame: CGRect) {
         super.init(frame: frame)
@@ -124,6 +127,7 @@ public final class KRScene3dSurface: KRView {
                 message: detail.isEmpty ? "Scene3dWgpuIosBridge.tick failed" : detail
             )
         }
+        pollPerfIfNeeded()
     }
 
     private func tryEnsureSession() {
@@ -165,6 +169,7 @@ public final class KRScene3dSurface: KRView {
         sessionHandle = handle
         lastW = w
         lastH = h
+        syncPerfListening()
         let backend = Scene3dWgpuIosBridge.shared.backendId(handle: handle)
         NSLog("[KRScene3dSurface] onReady backend=%@ size=%dx%d contentId=%@", backend, w, h, contentId)
         fireReadyOnce(backend: backend)
@@ -214,6 +219,25 @@ public final class KRScene3dSurface: KRView {
 
     private func fireError(code: String, message: String) {
         css_onError?(["code": code, "message": message] as NSDictionary)
+    }
+
+    private func syncPerfListening() {
+        guard sessionHandle != 0 else { return }
+        Scene3dWgpuIosBridge.shared.setPerfEnabled(
+            handle: sessionHandle,
+            enabled: css_onPerf != nil
+        )
+    }
+
+    private func pollPerfIfNeeded() {
+        guard css_onPerf != nil, sessionHandle != 0 else { return }
+        guard let sample = Scene3dWgpuIosBridge.shared.takePerfSample(handle: sessionHandle) else { return }
+        css_onPerf?([
+            "fps": sample.fps,
+            "frameMs": sample.frameMs,
+            "drawCalls": Int(sample.drawCalls),
+            "triangleApprox": Int(sample.triangleApprox),
+        ] as NSDictionary)
     }
 }
 

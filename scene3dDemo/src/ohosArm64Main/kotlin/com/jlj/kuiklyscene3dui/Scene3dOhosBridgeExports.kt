@@ -9,6 +9,8 @@ import com.jlj.kuiklyscene3d.Scene3dWgpuOhosBridge
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.COpaquePointer
 import kotlinx.cinterop.CPointer
+import kotlinx.cinterop.FloatVar
+import kotlinx.cinterop.IntVar
 import kotlinx.cinterop.set
 import kotlinx.cinterop.toKString
 import kotlin.experimental.ExperimentalNativeApi
@@ -63,4 +65,28 @@ fun scene3dOhosBridgeBackendId(handle: Long, buf: CPointer<ByteVar>?, cap: Int):
 @CName("scene3d_ohos_bridge_unregister_content")
 fun scene3dOhosBridgeUnregisterContent(contentId: CPointer<ByteVar>?) {
     Scene3dWgpuOhosBridge.unregisterContent(contentId?.toKString().orEmpty())
+}
+
+@CName("scene3d_ohos_bridge_set_perf_enabled")
+fun scene3dOhosBridgeSetPerfEnabled(handle: Long, enabled: Int) {
+    Scene3dWgpuOhosBridge.setPerfEnabled(handle, enabled != 0)
+}
+
+/**
+ * @return 1 if a pending sample was written to the out pointers.
+ */
+@CName("scene3d_ohos_bridge_take_perf")
+fun scene3dOhosBridgeTakePerf(
+    handle: Long,
+    outFps: CPointer<FloatVar>?,
+    outFrameMs: CPointer<FloatVar>?,
+    outDrawCalls: CPointer<IntVar>?,
+    outTris: CPointer<IntVar>?,
+): Int {
+    val sample = Scene3dWgpuOhosBridge.takePerfSample(handle) ?: return 0
+    outFps?.set(0, sample.fps)
+    outFrameMs?.set(0, sample.frameMs)
+    outDrawCalls?.set(0, sample.drawCalls)
+    outTris?.set(0, sample.triangleApprox)
+    return 1
 }

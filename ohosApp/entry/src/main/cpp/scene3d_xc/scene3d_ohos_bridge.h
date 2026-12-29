@@ -19,6 +19,9 @@ typedef uint32_t (*Scene3dOhosBridgeLastCreateErrorFn)(char *buf, int32_t cap);
 typedef uint32_t (*Scene3dOhosBridgeLastTickErrorFn)(char *buf, int32_t cap);
 typedef uint32_t (*Scene3dOhosBridgeBackendIdFn)(int64_t handle, char *buf, int32_t cap);
 typedef void (*Scene3dOhosBridgeUnregisterContentFn)(const char *contentId);
+typedef void (*Scene3dOhosBridgeSetPerfEnabledFn)(int64_t handle, int32_t enabled);
+typedef int (*Scene3dOhosBridgeTakePerfFn)(
+    int64_t handle, float *outFps, float *outFrameMs, int32_t *outDrawCalls, int32_t *outTris);
 
 struct Scene3dOhosBridgeApi {
     Scene3dOhosBridgeCreateFn create;
@@ -29,6 +32,8 @@ struct Scene3dOhosBridgeApi {
     Scene3dOhosBridgeLastTickErrorFn lastTickError;
     Scene3dOhosBridgeBackendIdFn backendId;
     Scene3dOhosBridgeUnregisterContentFn unregisterContent;
+    Scene3dOhosBridgeSetPerfEnabledFn setPerfEnabled;
+    Scene3dOhosBridgeTakePerfFn takePerf;
 };
 
 bool Scene3dOhosBridgeResolve(Scene3dOhosBridgeApi *outApi);

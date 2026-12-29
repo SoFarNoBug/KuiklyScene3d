@@ -31,6 +31,7 @@ struct Scene3dXcHost {
     napi_env env = nullptr;
     napi_ref onReadyRef = nullptr;
     napi_ref onErrorRef = nullptr;
+    napi_ref onPerfRef = nullptr;
 
     bool deferJs = false;
     bool pendingReady = false;

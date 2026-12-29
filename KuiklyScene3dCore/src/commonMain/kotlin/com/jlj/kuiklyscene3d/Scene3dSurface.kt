@@ -1,6 +1,7 @@
 package com.jlj.kuiklyscene3d
 
 import androidx.compose.runtime.Composable
+import com.jlj.kmp.scene3d.FramePerfSample
 import com.jlj.kmp.scene3d.PerspectiveCamera
 import com.jlj.kmp.scene3d.Scene
 import com.tencent.kuikly.compose.extension.MakeKuiklyComposeNode
@@ -59,9 +60,14 @@ class Scene3dSurfaceEvent : ComposeEvent() {
         register(ON_ERROR) { handler(it as? JSONObject ?: JSONObject()) }
     }
 
+    fun onPerf(handler: (JSONObject) -> Unit) {
+        register(ON_PERF) { handler(it as? JSONObject ?: JSONObject()) }
+    }
+
     companion object {
         const val ON_READY = "onReady"
         const val ON_ERROR = "onError"
+        const val ON_PERF = "onPerf"
     }
 }
 
@@ -80,6 +86,7 @@ fun Scene3dSurface(
     playing: Boolean = true,
     onReady: (() -> Unit)? = null,
     onError: ((code: String, message: String) -> Unit)? = null,
+    onPerf: ((FramePerfSample) -> Unit)? = null,
 ) {
     val contentId = Scene3dContentRegistry.register(scene, camera)
     val bridgeJson = Scene3dBridgeCodec.encode(scene, camera)
@@ -101,6 +108,16 @@ fun Scene3dSurface(
                     onError?.invoke(
                         json.optString("code", ""),
                         json.optString("message", ""),
+                    )
+                }
+                onPerf { json ->
+                    onPerf?.invoke(
+                        FramePerfSample(
+                            fps = json.optDouble("fps", 0.0).toFloat(),
+                            frameMs = json.optDouble("frameMs", 0.0).toFloat(),
+                            drawCalls = json.optInt("drawCalls", 0),
+                            triangleApprox = json.optInt("triangleApprox", 0),
+                        ),
                     )
                 }
             }

@@ -2,6 +2,8 @@ package com.jlj.kuiklyscene3d
 
 import com.jlj.kmp.scene3d.Engine
 import com.jlj.kmp.scene3d.EngineSurfaces
+import com.jlj.kmp.scene3d.FramePerfListener
+import com.jlj.kmp.scene3d.FramePerfSample
 import com.jlj.kmp.scene3d.FramePump
 import com.jlj.kmp.scene3d.Vec3
 import com.tencent.kuikly.core.render.web.export.IKuiklyRenderViewExport
@@ -28,6 +30,7 @@ class KRScene3dSurfaceView : IKuiklyRenderViewExport {
     private var _readyFired: Boolean = false
     private var _onReady: KuiklyRenderCallback? = null
     private var _onError: KuiklyRenderCallback? = null
+    private var _onPerf: KuiklyRenderCallback? = null
     private var _attached: Boolean = false
     private var _readyPollId: Int = 0
     private var _readyPollAttempts: Int = 0
@@ -77,6 +80,11 @@ class KRScene3dSurfaceView : IKuiklyRenderViewExport {
             }
             Scene3dSurfaceEvent.ON_ERROR -> {
                 _onError = propValue as? KuiklyRenderCallback
+                true
+            }
+            Scene3dSurfaceEvent.ON_PERF -> {
+                _onPerf = propValue as? KuiklyRenderCallback
+                syncPerfListener()
                 true
             }
             else -> false
@@ -150,6 +158,7 @@ class KRScene3dSurfaceView : IKuiklyRenderViewExport {
                         fireError("RENDER_FAILED", t.message ?: "renderToSurface failed")
                     }
                 }
+                syncPerfListener()
                 fireReady()
                 syncPlaying()
             },
@@ -180,6 +189,15 @@ class KRScene3dSurfaceView : IKuiklyRenderViewExport {
             engine.start()
         } else {
             engine.stop()
+        }
+    }
+
+    private fun syncPerfListener() {
+        val engine = _engine ?: return
+        engine.perfListener = if (_onPerf != null) {
+            FramePerfListener { sample -> firePerf(sample) }
+        } else {
+            null
         }
     }
 
@@ -250,6 +268,7 @@ class KRScene3dSurfaceView : IKuiklyRenderViewExport {
     }
 
     private fun destroySession() {
+        _engine?.perfListener = null
         _engine?.onRenderError = null
         _engine?.destroy()
         _engine = null
@@ -313,6 +332,17 @@ class KRScene3dSurfaceView : IKuiklyRenderViewExport {
 
     private fun fireError(code: String, message: String) {
         _onError?.invoke(mapOf("code" to code, "message" to message))
+    }
+
+    private fun firePerf(sample: FramePerfSample) {
+        _onPerf?.invoke(
+            mapOf(
+                "fps" to sample.fps.toDouble(),
+                "frameMs" to sample.frameMs.toDouble(),
+                "drawCalls" to sample.drawCalls,
+                "triangleApprox" to sample.triangleApprox,
+            ),
+        )
     }
 
     companion object {

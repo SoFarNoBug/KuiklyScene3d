@@ -28,6 +28,17 @@
 
 失败端标 **BLOCKED** + 原因，勿假装四端齐。
 
+## 0.3 Perf（FramePerf · onPerf · ADR 0005）
+
+对齐引擎 **0.3** / 本仓 `onPerf`。模拟器 fps 不作真机结论。
+
+| 端 | 主页 HUD 有数 | 压测 S0→S1_36 drawCalls 上升 | 备注 |
+|---|---|---|---|
+| Android | ☐ | ☐ | |
+| iOS | ☐ | ☐ | |
+| Ohos | ☐ | ☐ | |
+| H5 | ☐ | ☐ | |
+
 ## Ohos 狗粮步骤
 
 1. `./ohos_build.sh`（产出 `ohosApp/entry/libs/arm64-v8a/libshared.so`，并确保同目录有 `libkmp_wgpu_native.so`）
@@ -36,8 +47,8 @@
 
 ## 发版清单（真机勾完后再打渠道）
 
-- Maven `io.github.sofarnobug:kuikly-scene-3d:0.2.0`（0.1 仅历史）
-- 依赖：`kmp-scene-3d` **0.2.x**（Core 不直接依赖 wgpu；引擎 implementation 拉 wgpu 0.7）
+- Maven `io.github.sofarnobug:kuikly-scene-3d:0.3.0`（0.1/0.2 历史）
+- 依赖：`kmp-scene-3d` **0.3.x**（Core 不直接依赖 wgpu；引擎 implementation 拉 wgpu 0.7）
 - 消费方注册：`renderViewExport(KRScene3dSurface.VIEW_NAME, …)`
 - 本地狗粮：`settings.gradle.kts` includeBuild `../kmp-wgpu` + `../kmp-scene-3d`；宿主 AGP/Gradle **8.13**
 - Ohos：`settings.ohos.gradle.kts` + KBA；coroutines 用 `1.8.0-KBA-002`

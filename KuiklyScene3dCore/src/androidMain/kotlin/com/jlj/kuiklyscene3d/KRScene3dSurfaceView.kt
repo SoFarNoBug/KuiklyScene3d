@@ -9,6 +9,8 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import com.jlj.kmp.scene3d.Engine
 import com.jlj.kmp.scene3d.EngineSurfaces
+import com.jlj.kmp.scene3d.FramePerfListener
+import com.jlj.kmp.scene3d.FramePerfSample
 import com.jlj.kmp.scene3d.FramePump
 import com.tencent.kuikly.core.render.android.expand.component.KRView
 import com.tencent.kuikly.core.render.android.export.KuiklyRenderCallback
@@ -31,6 +33,7 @@ class KRScene3dSurfaceView(context: Context) : KRView(context), SurfaceHolder.Ca
     private var _readyFired: Boolean = false
     private var _onReady: KuiklyRenderCallback? = null
     private var _onError: KuiklyRenderCallback? = null
+    private var _onPerf: KuiklyRenderCallback? = null
 
     private var _renderThread: HandlerThread? = null
     private var _renderHandler: Handler? = null
@@ -65,6 +68,11 @@ class KRScene3dSurfaceView(context: Context) : KRView(context), SurfaceHolder.Ca
             }
             Scene3dSurfaceEvent.ON_ERROR -> {
                 _onError = propValue as? KuiklyRenderCallback
+                true
+            }
+            Scene3dSurfaceEvent.ON_PERF -> {
+                _onPerf = propValue as? KuiklyRenderCallback
+                _renderHandler?.post { syncPerfListener() }
                 true
             }
             else -> super.setProp(propKey, propValue)
@@ -129,6 +137,7 @@ class KRScene3dSurfaceView(context: Context) : KRView(context), SurfaceHolder.Ca
             }
         }
         _engine = engine
+        syncPerfListener()
         syncPlaying()
         post {
             fireReady()
@@ -144,7 +153,17 @@ class KRScene3dSurfaceView(context: Context) : KRView(context), SurfaceHolder.Ca
         }
     }
 
+    private fun syncPerfListener() {
+        val engine = _engine ?: return
+        engine.perfListener = if (_onPerf != null) {
+            FramePerfListener { sample -> post { firePerf(sample) } }
+        } else {
+            null
+        }
+    }
+
     private fun destroyEngine() {
+        _engine?.perfListener = null
         _engine?.onRenderError = null
         _engine?.destroy()
         _engine = null
@@ -160,6 +179,16 @@ class KRScene3dSurfaceView(context: Context) : KRView(context), SurfaceHolder.Ca
     private fun fireError(code: String, message: String) {
         _onError?.invoke(
             JSONObject().put("code", code).put("message", message),
+        )
+    }
+
+    private fun firePerf(sample: FramePerfSample) {
+        _onPerf?.invoke(
+            JSONObject()
+                .put("fps", sample.fps.toDouble())
+                .put("frameMs", sample.frameMs.toDouble())
+                .put("drawCalls", sample.drawCalls)
+                .put("triangleApprox", sample.triangleApprox),
         )
     }
 

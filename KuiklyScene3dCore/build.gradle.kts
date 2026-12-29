@@ -10,7 +10,7 @@ plugins {
 
 val mavenVersion: String = findProperty("mavenVersion") as? String
     ?: findProperty("MAVEN_VERSION") as? String
-    ?: "0.2.0"
+    ?: "0.3.0"
 val groupId: String = findProperty("groupId") as? String
     ?: findProperty("GROUP_ID") as? String
     ?: "io.github.sofarnobug"
@@ -42,7 +42,7 @@ kotlin {
                 api("com.tencent.kuikly-open:core:${Version.getKuiklyVersion()}")
                 api("com.tencent.kuikly-open:core-annotations:${Version.getKuiklyVersion()}")
                 api("com.tencent.kuikly-open:compose:${Version.getKuiklyVersion()}")
-                api("io.github.sofarnobug:kmp-scene-3d:0.2.0")
+                api("io.github.sofarnobug:kmp-scene-3d:0.3.0")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
             }
         }

@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "io.github.sofarnobug"
-version = "0.2.0"
+version = "0.3.0"
 
 kotlin {
     androidTarget {
@@ -23,7 +23,7 @@ kotlin {
                 api("com.tencent.kuikly-open:core:${Version.getKuiklyOhosVersion()}")
                 api("com.tencent.kuikly-open:core-annotations:${Version.getKuiklyOhosVersion()}")
                 api("com.tencent.kuikly-open:compose:${Version.getKuiklyOhosVersion()}")
-                api("io.github.sofarnobug:kmp-scene-3d:0.2.0")
+                api("io.github.sofarnobug:kmp-scene-3d:0.3.0")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.0-KBA-002")
             }
         }

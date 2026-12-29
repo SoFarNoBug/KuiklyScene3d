@@ -9,6 +9,7 @@ const PROP_CONTENT_ID = 'contentId';
 const PROP_PLAYING = 'playing';
 const PROP_ON_READY = 'onReady';
 const PROP_ON_ERROR = 'onError';
+const PROP_ON_PERF = 'onPerf';
 
 let gScene3dXcSeq = 0;
 
@@ -21,6 +22,7 @@ export class KRScene3dSurface extends KuiklyRenderBaseView {
   cssPlaying: boolean = true;
   cssOnReady: KuiklyRenderCallback | null = null;
   cssOnError: KuiklyRenderCallback | null = null;
+  cssOnPerf: KuiklyRenderCallback | null = null;
   private nativeBound: boolean = false;
 
   constructor() {
@@ -54,6 +56,10 @@ export class KRScene3dSurface extends KuiklyRenderBaseView {
         return true;
       case PROP_ON_ERROR:
         this.cssOnError = propValue as KuiklyRenderCallback;
+        this.pushCallbacks();
+        return true;
+      case PROP_ON_PERF:
+        this.cssOnPerf = propValue as KuiklyRenderCallback;
         this.pushCallbacks();
         return true;
       default:
@@ -120,6 +126,11 @@ export class KRScene3dSurface extends KuiklyRenderBaseView {
         (payload: object) => {
           if (self.cssOnError) {
             self.cssOnError(payload as KRAny);
+          }
+        },
+        (payload: object) => {
+          if (self.cssOnPerf) {
+            self.cssOnPerf(payload as KRAny);
           }
         }
       );

@@ -5,7 +5,7 @@
 
 **产品名：** `kuikly_scene_3d`  
 **Maven：** `io.github.sofarnobug:kuikly-scene-3d`  
-**版本：** `0.1.x` 本地历史；**`0.2`** 见 [ADR 0002](docs/adr/0002-kuikly-ui-layer-zero-wgpu-0.2.md)（对齐引擎 ADR 0004）。
+**版本：** `0.1.x` 本地历史；**`0.2`** 见 [ADR 0002](docs/adr/0002-kuikly-ui-layer-zero-wgpu-0.2.md)（对齐引擎 ADR 0004）。**`0.3`** = 透传引擎 FramePerf（`onPerf`）；对齐引擎 [ADR 0005](../../kmp-scene-3d/docs/adr/0005-frame-perf-push-contract-0.3.md)（相对路径以并列仓为准）。
 
 ## Language
 
@@ -18,8 +18,12 @@ _Avoid_：UI 框架（那是 Kuikly 本体）；第二套引擎；在 Demo 另�
 _Avoid_：把 UI 层写成引擎的一部分；把 KuiklyScene3d 当成唯一合法宿主；绕过 Engine 自建唯一泵模型却当官方契约
 
 **Scene3dSurface**：
-    Compose/Declarative 公开入口；Attr=`contentId` + `playing`。
-_Avoid_：业务手写 acquire/present
+    Compose/Declarative 公开入口；Attr=`contentId` + `playing`；**0.3** 起事件含 `onReady` / `onError` / **`onPerf`**。
+_Avoid_：业务手写 acquire/present；在 Compose 里每帧刷新 HUD（`onPerf` 约 1Hz）
+
+**onPerf**：
+    UI 层对引擎 `FramePerfSample` 的透传事件（约 1s）；挂回调时才让引擎 `perfListener` 记账。字段语义以引擎 ADR 0005 为准。
+_Avoid_：本仓自算第二套 FPS；把 `frameMs` 当成 GPU 时间；未挂回调仍强制统计
 
 **KRScene3dSurface**：
     原生 View 名（四端注册同一字符串）。

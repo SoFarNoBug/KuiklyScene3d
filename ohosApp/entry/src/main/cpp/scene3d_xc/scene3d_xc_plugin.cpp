@@ -136,6 +136,53 @@ void FireReady(Scene3dXcHost &host, const char *backend)
     FireJsObject(host.env, host.onReadyRef, obj);
 }
 
+void SyncPerfEnabled(Scene3dXcHost &host)
+{
+    if (host.sessionHandle == 0 || !EnsureBridgeResolved() || Bridge().setPerfEnabled == nullptr) {
+        return;
+    }
+    const int32_t enabled = host.onPerfRef != nullptr ? 1 : 0;
+    Bridge().setPerfEnabled(host.sessionHandle, enabled);
+}
+
+void FirePerf(Scene3dXcHost &host, float fps, float frameMs, int32_t drawCalls, int32_t tris)
+{
+    if (host.env == nullptr || host.onPerfRef == nullptr) {
+        return;
+    }
+    napi_value obj = nullptr;
+    if (!NapiOk(napi_create_object(host.env, &obj))) {
+        return;
+    }
+    napi_value fpsV = nullptr;
+    napi_value msV = nullptr;
+    napi_value drawsV = nullptr;
+    napi_value trisV = nullptr;
+    napi_create_double(host.env, static_cast<double>(fps), &fpsV);
+    napi_create_double(host.env, static_cast<double>(frameMs), &msV);
+    napi_create_int32(host.env, drawCalls, &drawsV);
+    napi_create_int32(host.env, tris, &trisV);
+    napi_set_named_property(host.env, obj, "fps", fpsV);
+    napi_set_named_property(host.env, obj, "frameMs", msV);
+    napi_set_named_property(host.env, obj, "drawCalls", drawsV);
+    napi_set_named_property(host.env, obj, "triangleApprox", trisV);
+    FireJsObject(host.env, host.onPerfRef, obj);
+}
+
+void PollPerf(Scene3dXcHost &host)
+{
+    if (host.onPerfRef == nullptr || host.sessionHandle == 0 || Bridge().takePerf == nullptr) {
+        return;
+    }
+    float fps = 0.f;
+    float frameMs = 0.f;
+    int32_t drawCalls = 0;
+    int32_t tris = 0;
+    if (Bridge().takePerf(host.sessionHandle, &fps, &frameMs, &drawCalls, &tris) == 1) {
+        FirePerf(host, fps, frameMs, drawCalls, tris);
+    }
+}
+
 void FlushDeferredJs(Scene3dXcHost &host)
 {
     host.deferJs = false;
@@ -232,6 +279,7 @@ void StartSessionIfNeeded(Scene3dXcHost &host, void *window)
     Bridge().backendId(handle, backendBuf, static_cast<int32_t>(sizeof(backendBuf)));
     const char *backend = backendBuf[0] != '\0' ? backendBuf : "wgpu-m0";
 
+    SyncPerfEnabled(host);
     EnsureFrameRegistered(host);
     if (!host.readyFired) {
         host.readyFired = true;
@@ -302,6 +350,8 @@ void OnFramePump(OH_NativeXComponent *component, uint64_t timestamp, uint64_t /*
             FireError(host, "RENDER_FAILED",
                       tickErr[0] ? tickErr : "scene3d_ohos_bridge_tick failed");
         }
+    } else {
+        PollPerf(host);
     }
 }
 
@@ -481,8 +531,8 @@ napi_value NapiSetPlaying(napi_env env, napi_callback_info info)
 
 napi_value NapiSetCallbacks(napi_env env, napi_callback_info info)
 {
-    size_t argc = 3;
-    napi_value args[3] = {nullptr};
+    size_t argc = 4;
+    napi_value args[4] = {nullptr};
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
     napi_value undefined = nullptr;
     napi_get_undefined(env, &undefined);
@@ -507,7 +557,9 @@ napi_value NapiSetCallbacks(napi_env env, napi_callback_info info)
     };
     replaceRef(host->onReadyRef, 1);
     replaceRef(host->onErrorRef, 2);
+    replaceRef(host->onPerfRef, 3);
     host->env = env;
+    SyncPerfEnabled(*host);
     return undefined;
 }
 
@@ -528,6 +580,9 @@ napi_value NapiDestroyHost(napi_env env, napi_callback_info info)
         }
         if (it->second.onErrorRef) {
             napi_delete_reference(env, it->second.onErrorRef);
+        }
+        if (it->second.onPerfRef) {
+            napi_delete_reference(env, it->second.onPerfRef);
         }
         Scene3dXcHosts().erase(it);
     }

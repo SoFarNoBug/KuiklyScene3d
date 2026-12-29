@@ -4,6 +4,8 @@ package com.jlj.kuiklyscene3d
 
 import com.jlj.kmp.scene3d.Engine
 import com.jlj.kmp.scene3d.EngineSurfaces
+import com.jlj.kmp.scene3d.FramePerfListener
+import com.jlj.kmp.scene3d.FramePerfSample
 import com.jlj.kmp.scene3d.HostDrivenFramePump
 import kotlinx.cinterop.COpaquePointer
 
@@ -16,6 +18,7 @@ object Scene3dWgpuOhosBridge {
     private class Session(
         val engine: Engine,
         val pump: HostDrivenFramePump,
+        var pendingPerf: FramePerfSample? = null,
     )
 
     private val _sessions = mutableMapOf<Long, Session>()
@@ -47,6 +50,7 @@ object Scene3dWgpuOhosBridge {
     fun destroy(handle: Long) {
         if (handle == 0L) return
         val session = _sessions.remove(handle) ?: return
+        session.engine.perfListener = null
         session.engine.destroy()
     }
 
@@ -69,6 +73,26 @@ object Scene3dWgpuOhosBridge {
         session.pump.pulse(dtSecs.coerceIn(0f, 0.1f))
         // onRenderError 可能在 pulse 内写入；有错则让壳侧 FireError
         return _lastTickError.isEmpty()
+    }
+
+    fun setPerfEnabled(handle: Long, enabled: Boolean) {
+        val session = _sessions[handle] ?: return
+        session.engine.perfListener = if (enabled) {
+            FramePerfListener { sample ->
+                session.pendingPerf = sample
+            }
+        } else {
+            session.pendingPerf = null
+            null
+        }
+    }
+
+    /** @return sample or null. */
+    fun takePerfSample(handle: Long): FramePerfSample? {
+        val session = _sessions[handle] ?: return null
+        val sample = session.pendingPerf ?: return null
+        session.pendingPerf = null
+        return sample
     }
 
     fun backendId(handle: Long): String =

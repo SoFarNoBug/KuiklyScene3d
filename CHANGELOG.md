@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased / 0.2.0 — 2026-12-29
+## Unreleased / 0.3.0 — 2026-12-29
+
+对齐引擎 ADR 0005 FramePerf；依赖 `kmp-scene-3d:0.3.0`。
+
+- [ADD] `Scene3dSurface` / 四端 `onPerf` 透传 `FramePerfSample`（约 1Hz；挂回调才统计）
+- [ADD] Demo 主页 HUD；`@Page("perf")` 压测页 S0 / S1_9 / S1_36
+- [NOTE] iOS/Ohos 经 bridge `setPerfEnabled` + `takePerfSample` 轮询推送
+
+## 0.2.0 — 2026-12-29
 
 对齐引擎 ADR 0004 / 本仓 ADR 0002。
 
