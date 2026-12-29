@@ -10,7 +10,7 @@ plugins {
 
 val mavenVersion: String = findProperty("mavenVersion") as? String
     ?: findProperty("MAVEN_VERSION") as? String
-    ?: "0.1.0"
+    ?: "0.2.0"
 val groupId: String = findProperty("groupId") as? String
     ?: findProperty("GROUP_ID") as? String
     ?: "io.github.sofarnobug"
@@ -42,9 +42,7 @@ kotlin {
                 api("com.tencent.kuikly-open:core:${Version.getKuiklyVersion()}")
                 api("com.tencent.kuikly-open:core-annotations:${Version.getKuiklyVersion()}")
                 api("com.tencent.kuikly-open:compose:${Version.getKuiklyVersion()}")
-                api("io.github.sofarnobug:kmp-scene-3d:0.1.0")
-                api("io.github.sofarnobug:kmp-wgpu:0.7.0")
-                api("io.github.sofarnobug:kmp-wgpu-surface:0.7.0")
+                api("io.github.sofarnobug:kmp-scene-3d:0.2.0")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
             }
         }
@@ -91,7 +89,7 @@ mavenPublishing {
     }
     pom {
         name.set("kuikly-scene-3d")
-        description.set("Kuikly island adapter for kmp-scene-3d (GpuSurface host + frame pump)")
+        description.set("Kuikly UI layer for kmp-scene-3d (EngineSurface + FramePump)")
         url.set("https://github.com/sofarnobug/KuiklyScene3d")
         licenses {
             license {

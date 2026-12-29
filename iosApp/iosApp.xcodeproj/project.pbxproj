@@ -14,11 +14,14 @@
 		2152FB042600AC8F00CF470E /* iOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2152FB032600AC8F00CF470E /* iOSApp.swift */; };
 		3FDCFB96518F86B53D4E5ADD /* Pods_iosApp.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 28A2BBF98AD622240C0C6069 /* Pods_iosApp.framework */; };
 		7555FF83242A565900829871 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7555FF82242A565900829871 /* ContentView.swift */; };
+		A1B2C3D429A2B001009349F1 /* KRScene3dSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D329A2B001009349F1 /* KRScene3dSurface.swift */; };
+		A1B2C3E129A2B001009349F1 /* KmpWgpuNative.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3E029A2B001009349F1 /* KmpWgpuNative.xcframework */; };
+		A1B2C3E329A2B001009349F1 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3E229A2B001009349F1 /* Metal.framework */; };
+		A1B2C3E529A2B001009349F1 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3E429A2B001009349F1 /* QuartzCore.framework */; };
 		FF6B714429A2A174009349F1 /* KuiklyRenderViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = FF6B713F29A2A173009349F1 /* KuiklyRenderViewController.m */; };
 		FF6B714529A2A174009349F1 /* HRBridgeModule.m in Sources */ = {isa = PBXBuildFile; fileRef = FF6B714129A2A173009349F1 /* HRBridgeModule.m */; };
 		FF6B714729A2A315009349F1 /* KuiklyRenderViewPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF6B714629A2A315009349F1 /* KuiklyRenderViewPage.swift */; };
 		FF6B715029A2A6FF009349F1 /* KuiklyRenderComponentExpandHandler.m in Sources */ = {isa = PBXBuildFile; fileRef = FF6B714F29A2A6FF009349F1 /* KuiklyRenderComponentExpandHandler.m */; };
-		A1B2C3D429A2B001009349F1 /* KRScene3dSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D329A2B001009349F1 /* KRScene3dSurface.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -34,6 +37,10 @@
 		7555FF7B242A565900829871 /* iosApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = iosApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7555FF82242A565900829871 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		7555FF8C242A565B00829871 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A1B2C3D329A2B001009349F1 /* KRScene3dSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KRScene3dSurface.swift; sourceTree = "<group>"; };
+		A1B2C3E029A2B001009349F1 /* KmpWgpuNative.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = KmpWgpuNative.xcframework; path = "../../kmp-wgpu/kmp-wgpu-native/dist/ios/KmpWgpuNative.xcframework"; sourceTree = "<group>"; };
+		A1B2C3E229A2B001009349F1 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
+		A1B2C3E429A2B001009349F1 /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
 		EAD586BEDBD0772EDC4E4B96 /* Pods-iosApp.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-iosApp.release.xcconfig"; path = "Target Support Files/Pods-iosApp/Pods-iosApp.release.xcconfig"; sourceTree = "<group>"; };
 		FF6B713F29A2A173009349F1 /* KuiklyRenderViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = KuiklyRenderViewController.m; sourceTree = "<group>"; };
 		FF6B714129A2A173009349F1 /* HRBridgeModule.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = HRBridgeModule.m; sourceTree = "<group>"; };
@@ -43,7 +50,6 @@
 		FF6B714C29A2A45D009349F1 /* iosApp-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "iosApp-Bridging-Header.h"; sourceTree = "<group>"; };
 		FF6B714E29A2A6FF009349F1 /* KuiklyRenderComponentExpandHandler.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = KuiklyRenderComponentExpandHandler.h; sourceTree = "<group>"; };
 		FF6B714F29A2A6FF009349F1 /* KuiklyRenderComponentExpandHandler.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = KuiklyRenderComponentExpandHandler.m; sourceTree = "<group>"; };
-		A1B2C3D329A2B001009349F1 /* KRScene3dSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KRScene3dSurface.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -51,6 +57,9 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3E129A2B001009349F1 /* KmpWgpuNative.xcframework in Frameworks */,
+				A1B2C3E329A2B001009349F1 /* Metal.framework in Frameworks */,
+				A1B2C3E529A2B001009349F1 /* QuartzCore.framework in Frameworks */,
 				3FDCFB96518F86B53D4E5ADD /* Pods_iosApp.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -86,6 +95,9 @@
 		254BBAA1096EC0C0491EF8C3 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
+				A1B2C3E029A2B001009349F1 /* KmpWgpuNative.xcframework */,
+				A1B2C3E229A2B001009349F1 /* Metal.framework */,
+				A1B2C3E429A2B001009349F1 /* QuartzCore.framework */,
 				28A2BBF98AD622240C0C6069 /* Pods_iosApp.framework */,
 			);
 			name = Frameworks;
@@ -125,6 +137,14 @@
 			path = iosApp;
 			sourceTree = "<group>";
 		};
+		A1B2C3D229A2B001009349F1 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				A1B2C3D329A2B001009349F1 /* KRScene3dSurface.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
 		FDF972C7159D4191183C9089 /* Pods */ = {
 			isa = PBXGroup;
 			children = (
@@ -144,14 +164,6 @@
 				FF6B714029A2A173009349F1 /* Modules */,
 			);
 			path = KuiklyExpand;
-			sourceTree = "<group>";
-		};
-		A1B2C3D229A2B001009349F1 /* Views */ = {
-			isa = PBXGroup;
-			children = (
-				A1B2C3D329A2B001009349F1 /* KRScene3dSurface.swift */,
-			);
-			path = Views;
 			sourceTree = "<group>";
 		};
 		FF6B714029A2A173009349F1 /* Modules */ = {
@@ -186,7 +198,6 @@
 				7555FF79242A565900829871 /* Resources */,
 				412082966DD7AFE0B53032CB /* Frameworks */,
 				6715C2D1184DF4DA5556ABE1 /* [CP] Embed Pods Frameworks */,
-				6ACC44372F875A7FD081C02F /* [CP] Copy Pods Resources */,
 			);
 			buildRules = (
 			);
@@ -258,23 +269,6 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-iosApp/Pods-iosApp-frameworks.sh\"\n";
-			showEnvVarsInLog = 0;
-		};
-		6ACC44372F875A7FD081C02F /* [CP] Copy Pods Resources */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-iosApp/Pods-iosApp-resources-${CONFIGURATION}-input-files.xcfilelist",
-			);
-			name = "[CP] Copy Pods Resources";
-			outputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-iosApp/Pods-iosApp-resources-${CONFIGURATION}-output-files.xcfilelist",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-iosApp/Pods-iosApp-resources.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
 		972A582C11CA0A94A4C34E98 /* [CP] Check Pods Manifest.lock */ = {

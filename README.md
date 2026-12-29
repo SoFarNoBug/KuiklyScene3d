@@ -1,31 +1,69 @@
-# KuiklyScene3d
+# KuiklyScene3d（kuikly_scene_3d）
 
-Kuikly 四端 **3D 岛库**（`kuikly_scene_3d`）：宿主注入 Scene/Camera，库内建 `GpuSurface` 并外泵 `kmp-scene-3d` Renderer。
+**[kmp-scene-3d](../kmp-scene-3d) 在 Kuikly 上的 UI 层**（可发布库）。
 
-## Modules
+引擎负责 Scene / Camera / PBR 渲染；本仓负责把引擎接到 Kuikly 四端 View：Compose 入口 `Scene3dSurface`、原生名固定 `KRScene3dSurface`、建面走 `EngineSurfaces`、用平台 vsync 覆盖 `FramePump`。
 
-| 模块 | 说明 |
-|---|---|
-| `:KuiklyScene3dCore` | 可发布库 · Maven `io.github.sofarnobug:kuikly-scene-3d` |
-| `:scene3dDemo` | 狗粮页（多立方体 PBR） |
-| `:androidApp` / `iosApp` / `ohosApp` / `h5App` | 四端壳 |
+|         |                                                          |
+| ------- | -------------------------------------------------------- |
+| Maven   | `io.github.sofarnobug:kuikly-scene-3d:0.2.0`（渠道待发；本地 tip） |
+| 模块      | `:KuiklyScene3dCore` · `:scene3dDemo` · 四端 App           |
+| 包名      | `com.jlj.kuiklyscene3d` / Demo `com.jlj.kuiklyscene3dui` |
+| 端       | Android / iOS / 鸿蒙 / H5                                  |
+| 引擎      | [kmp-scene-3d](../kmp-scene-3d) **0.2**（公开面零 wgpu）     |
+| Demo    | `:scene3dDemo` · 页名 `home`（多立方体 PBR + yaw）             |
 
-## Dev
+身份 SoT：[CONTEXT.md](CONTEXT.md) · [ADR 0001](docs/adr/0001-kuikly-scene3d-as-ui-adapter.md) · [ADR 0002](docs/adr/0002-kuikly-ui-layer-zero-wgpu-0.2.md) · [AGENTS.md](AGENTS.md)。
 
-旁路依赖（默认）：
+---
+
+## 分层
 
 ```text
-../kmp-wgpu   → kmp-wgpu / kmp-wgpu-surface
-../kmp-scene-3d
+业务 / Demo（建 Scene、Camera、改 node.rotation …）
+    │
+    ▼
+KuiklyScene3dCore     ← 本仓：Scene3dSurface / KRScene3dSurface / Registry
+    │  EngineSurfaces + FramePump
+    ▼
+kmp-scene-3d          ← 引擎核
+    │  implementation
+    ▼
+kmp-wgpu              ← GPU 底座（经引擎；UI 层 0.2 只依赖引擎 + Kuikly）
 ```
 
-Android：
+| 你要什么 | 用谁 |
+|---|---|
+| Kuikly 里挂引擎 Present | **本仓** `kuikly-scene-3d` |
+| 只要引擎、自接原生 / CMP 等 | [kmp-scene-3d](../kmp-scene-3d) |
+| 只要 GPU 算力 / 细 API | [kmp-wgpu](https://github.com/SoFarNoBug/kmp-wgpu) |
 
-```bash
-./gradlew :androidApp:assembleDebug
+约定：**一个 `KRScene3dSurface` 对应一个 `Engine`**（随 View 创建/销毁）。
+
+---
+
+## 0.2 交付
+
+| | 状态 | 依据 |
+|---|---|---|
+| Compose `Scene3dSurface` + 四端 `KRScene3dSurface` | **已有** | ADR 0002 |
+| Core 依赖引擎 + Kuikly（Present 走 `EngineSurfaces`） | **已有** | ADR 0002 |
+| 覆盖 FramePump；一 Surface 一 Engine | **已有** | ADR 0002 / AGENTS |
+| Android / iOS / 鸿蒙 / H5 Present + Demo 旋转 | **已有** | [device-check-list](docs/device-check-list.md)（2026-12-29 勾完） |
+| View 名固定 `KRScene3dSurface` | **已有** | ADR 0001 / AGENTS |
+
+---
+
+## 接入
+
+```kotlin
+dependencies {
+    implementation("io.github.sofarnobug:kuikly-scene-3d:0.2.0")
+    // 本地：implementation(project(":KuiklyScene3dCore"))
+}
 ```
 
-注册岛（View 名固定 `KRScene3dSurface`）：
+登记原生 View（四端同名）：
 
 ```kotlin
 // Android
@@ -35,16 +73,98 @@ renderViewExport(KRScene3dSurfaceView.VIEW_NAME) { KRScene3dSurfaceView() }
 // iOS / Ohos：宿主注册同名 KRScene3dSurface（Swift / ArkTS）
 ```
 
-公开 Compose 入口：
+Compose：
 
 ```kotlin
-Scene3dSurface(scene = scene, camera = camera, playing = true)
+Scene3dSurface(
+    scene = scene,
+    camera = camera,
+    modifier = Modifier.fillMaxSize(),
+    playing = true,
+    onReady = { },
+    onError = { code, message -> },
+)
 ```
 
-Gradle / AGP 须 **8.13**（与 includeBuild 的 kmp-wgpu / kmp-scene-3d 对齐）。本地狗粮勿先打 Central；真机勾选见 device-check。
+Scene / 材质 / 灯用 **kmp-scene-3d** API；业务动画（如 yaw）放在业务 / Demo 侧。
 
-## Docs
+---
 
-- [CONTEXT.md](CONTEXT.md)
-- [docs/adr/0001-kuikly-scene3d-as-island-adapter.md](docs/adr/0001-kuikly-scene3d-as-island-adapter.md)
-- [docs/device-check-list.md](docs/device-check-list.md)
+## 能力矩阵
+
+| | Android | iOS | 鸿蒙 | H5 |
+|---|---|---|---|---|
+| EngineSurfaces Present | ✅ | ✅ | ✅ | ✅ |
+| 多立方体 depth + PBR 子集 | ✅ | ✅ | ✅ | ✅ |
+| 平台 FramePump / playing | ✅ | ✅ | ✅ | ✅ |
+| UI 零直接 wgpu（0.2） | ✅ | ✅ | ✅ | ✅ |
+
+实际图形 API（Vulkan / Metal / GLES / WebGPU…）由引擎 → kmp-wgpu 决定，以运行时为准。
+
+---
+
+## 本地跑 Demo
+
+旁路：`settings.gradle.kts` → `../kmp-wgpu` + `../kmp-scene-3d`；宿主 **AGP/Gradle 8.13**。
+
+**Android**
+
+```bash
+./gradlew :androidApp:assembleDebug
+```
+
+**iOS**
+
+```bash
+./gradlew :scene3dDemo:linkPodDebugFrameworkIosSimulatorArm64
+# Xcode 打开 iosApp/iosApp.xcworkspace
+```
+
+**鸿蒙**
+
+```bash
+./ohos_build.sh
+sh ohosApp/runOhosApp.sh   # 需签名 + hdc 设备
+```
+
+**H5**（`8080` 宿主 + `8083` 业务包）
+
+```bash
+./gradlew :scene3dDemo:packLocalJSBundleDebug :h5App:jsBrowserDevelopmentWebpack
+node static_server/serve/index.js
+# 另起静态服托管 h5App/build/kotlin-webpack/js/developmentExecutable
+# （含 index.html、h5App.js、kmp-wgpu-native）
+# http://127.0.0.1:8080/?page_name=home
+```
+
+勾选表：[docs/device-check-list.md](docs/device-check-list.md)。
+
+---
+
+## FAQ
+
+**和 kmp-scene-3d？**  
+本仓是它的 **Kuikly UI 层**；引擎还可有原生 / CMP 等其它 UI 层。
+
+**View 名？**  
+固定 `KRScene3dSurface`（四端同名登记）。
+
+**wgpu 依赖落在哪？**  
+0.2 起由引擎 `implementation` 拉 wgpu；本 Core 只依赖引擎 + Kuikly。换底座改引擎即可。
+
+**鸿蒙曾黑屏？**  
+`maxTextureDimension2D limit=0` 误拒 depth：修在 `kmp-wgpu-native` DeviceCaps；`ohos_build.sh` 拷新 `.so`。
+
+---
+
+## 仓库地图
+
+| 路径 | 角色 |
+|---|---|
+| [`KuiklyScene3dCore/`](KuiklyScene3dCore/) | 可发布 UI 层 |
+| [`scene3dDemo/`](scene3dDemo/) | 狗粮 `home` |
+| [`androidApp/`](androidApp/) · [`iosApp/`](iosApp/) · [`ohosApp/`](ohosApp/) · [`h5App/`](h5App/) | 四端壳 |
+| [`static_server/`](static_server/) | H5 `8083` |
+| [`CONTEXT.md`](CONTEXT.md) · [`docs/adr/`](docs/adr/) · [`docs/device-check-list.md`](docs/device-check-list.md) | 术语 / 决策 / 勾选 |
+
+引擎核 → **[kmp-scene-3d](../kmp-scene-3d)**

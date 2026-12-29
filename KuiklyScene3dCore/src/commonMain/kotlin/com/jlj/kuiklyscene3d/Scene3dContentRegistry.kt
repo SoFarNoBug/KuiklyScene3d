@@ -27,6 +27,12 @@ object Scene3dContentRegistry {
 
     fun get(id: String): Entry? = map[id]
 
+    /** Host-side inject (H5 bridge decode into local heap). */
+    fun put(id: String, scene: Scene, camera: PerspectiveCamera) {
+        if (id.isEmpty()) return
+        map[id] = Entry(scene, camera)
+    }
+
     fun unregister(id: String) {
         map.remove(id)
     }

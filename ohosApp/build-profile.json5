@@ -1,6 +1,19 @@
 {
   "app": {
     "signingConfigs": [
+      {
+        "name": "default",
+        "type": "HarmonyOS",
+        "material": {
+          "certpath": "/Users/aimo/.ohos/config/default_ohosApp_FODQi4nEjBsuNdhuCyIBKkSw-MoNHwFIBPh1gP15dZI=.cer",
+          "keyAlias": "debugKey",
+          "keyPassword": "0000001B1D7A4961878DC26BE2CAF2CA8D8B7B8E3B7F1D863DF9DE9D0CDCA17B22203AEB22B4756E3D66DB",
+          "profile": "/Users/aimo/.ohos/config/default_ohosApp_FODQi4nEjBsuNdhuCyIBKkSw-MoNHwFIBPh1gP15dZI=.p7b",
+          "signAlg": "SHA256withECDSA",
+          "storeFile": "/Users/aimo/.ohos/config/default_ohosApp_FODQi4nEjBsuNdhuCyIBKkSw-MoNHwFIBPh1gP15dZI=.p12",
+          "storePassword": "0000001B0E3B38ADB4B4897B5BA8F3B34407D451B66B8636A36A8BF231651A608722CAE76AEF934E1A5F81"
+        }
+      }
     ],
     "products": [
       {

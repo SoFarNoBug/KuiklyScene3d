@@ -13,7 +13,7 @@ import com.tencent.kuikly.core.base.ViewContainer
 import com.tencent.kuikly.core.nvi.serialization.json.JSONObject
 
 /**
- * Kuikly declarative node for the Scene3d island (`KRScene3dSurface`).
+ * Kuikly declarative node for `KRScene3dSurface`.
  */
 class Scene3dSurfaceView : DeclarativeBaseView<Scene3dSurfaceAttr, Scene3dSurfaceEvent>() {
     override fun createAttr(): Scene3dSurfaceAttr = Scene3dSurfaceAttr()
@@ -36,9 +36,16 @@ class Scene3dSurfaceAttr : ComposeAttr() {
         return this
     }
 
+    /** H5：Scene/Camera 快照，跨 nativevue2↔h5App 分堆。 */
+    fun bridgeSceneJson(json: String): Scene3dSurfaceAttr {
+        PROP_BRIDGE_SCENE_JSON with json
+        return this
+    }
+
     companion object {
         const val PROP_CONTENT_ID = "contentId"
         const val PROP_PLAYING = "playing"
+        const val PROP_BRIDGE_SCENE_JSON = "bridgeSceneJson"
         const val DEFAULT_PLAYING = true
     }
 }
@@ -75,11 +82,14 @@ fun Scene3dSurface(
     onError: ((code: String, message: String) -> Unit)? = null,
 ) {
     val contentId = Scene3dContentRegistry.register(scene, camera)
+    val bridgeJson = Scene3dBridgeCodec.encode(scene, camera)
     MakeKuiklyComposeNode<Scene3dSurfaceView>(
         factory = { Scene3dSurfaceView() },
         modifier = modifier.fillMaxSize(),
         viewUpdate = { view ->
             view.getViewAttr().apply {
+                // bridge 先于 contentId：H5 宿主可在设 id 时立刻重建
+                bridgeSceneJson(bridgeJson)
                 contentId(contentId)
                 playing(playing)
             }

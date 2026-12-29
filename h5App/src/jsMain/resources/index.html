@@ -14,11 +14,9 @@
     body {
         overflow: hidden
     }
-    /* 隐藏输入框边框的样式 */
     input:focus {
       outline: none;
     }
-    /* toast提示框的样式 */
     .toast-wrapper {
         position: fixed;
         z-index: 100000;
@@ -39,14 +37,12 @@
         border-radius: 5px;
         justify-content: center;
     }
-    /* 隐藏滚动条的样式 */
     .list-no-scrollbar {
         scrollbar-width: none;
     }
     .list-no-scrollbar::-webkit-scrollbar {
         display: none;
     }
-    /* 转菊花的动画样式 */
     @keyframes activityIndicatorRotate {
         0% { transform: rotate(0deg) }
         100% { transform: rotate(360deg) }
@@ -55,7 +51,34 @@
 <body>
 <div id="root"></div>
 <script src="http://127.0.0.1:8083/nativevue2.js" type="text/javascript"></script>
-<!-- libpag optional; CDN hangs block h5App and white-screen the page. Re-add when PAG is needed. -->
+<!-- kmp-wgpu-native wasm（no-modules）；失败时 __kmpWgpu.ready=false，Kotlin 侧 BLOCKED -->
+<script src="kmp-wgpu-native/kmp_wgpu_native.js" type="text/javascript"></script>
+<script type="text/javascript">
+  (function () {
+    window.__kmpWgpu = { ready: false };
+    if (typeof wasm_bindgen !== 'function') {
+      window.__kmpWgpu.error = 'wasm_bindgen missing (kmp_wgpu_native.js not loaded)';
+      return;
+    }
+    wasm_bindgen('kmp-wgpu-native/kmp_wgpu_native_bg.wasm')
+      .then(function () {
+        window.__kmpWgpu = {
+          ready: true,
+          abiVersion: function () { return wasm_bindgen.kmp_wgpu_abi_version(); },
+          hasWgpu: function () { return wasm_bindgen.kmp_wgpu_has_wgpu(); },
+          createSession: function (canvas, mask) {
+            return wasm_bindgen.KmpWgpuSession.create(canvas, mask | 0);
+          },
+        };
+      })
+      .catch(function (e) {
+        window.__kmpWgpu = {
+          ready: false,
+          error: (e && e.message) ? e.message : String(e),
+        };
+      });
+  })();
+</script>
 <script src="h5App.js" type="text/javascript"></script>
 </body>
 </html>

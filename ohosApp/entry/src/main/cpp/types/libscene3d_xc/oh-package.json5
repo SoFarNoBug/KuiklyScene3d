@@ -1,0 +1,6 @@
+{
+  "name": "libscene3d_xc.so",
+  "types": "./index.d.ts",
+  "version": "",
+  "description": "Scene3d XComponent Present bridge"
+}

@@ -1,16 +1,21 @@
 # KuiklyScene3d
 
-**Kuikly 岛适配层**（可发布库）：把 `kmp-scene-3d` 的 Scene/Camera/Renderer 接到四端 Kuikly View。
-GPU 只经 `kmp-wgpu` / `kmp-wgpu-surface`；**不**复制引擎图；**不**依赖 Holm。
+**kmp-scene-3d 在 Kuikly 平台上的 UI 层实现**（可发布库）：用 Kuikly DSL / Compose DSL 把引擎接到四端 View。
+引擎还可有其它 UI 层（各端原生、Compose Multiplatform 等）；本仓只负责 Kuikly 这一条。
 
 **产品名：** `kuikly_scene_3d`  
-**Maven：** `io.github.sofarnobug:kuikly-scene-3d`（首波 `0.1.0`，对齐 scene 0.1 / wgpu 0.7）
+**Maven：** `io.github.sofarnobug:kuikly-scene-3d`  
+**版本：** `0.1.x` 本地历史；**`0.2`** 见 [ADR 0002](docs/adr/0002-kuikly-ui-layer-zero-wgpu-0.2.md)（对齐引擎 ADR 0004）。
 
 ## Language
 
 **KuiklyScene3d / kuikly-scene-3d**：
-    Kuikly Compose 岛 + 四端 `KRScene3dSurface` + 外泵；业务注入 Scene/Camera。
-_Avoid_：第二套引擎；Holm；在 Demo 另起私有 View 名
+    `kmp-scene-3d` 的 **Kuikly UI 层**：Compose `Scene3dSurface` + 四端 `KRScene3dSurface`；**一个 Surface 对应一个 Engine**（随 View 创建/销毁）；建面交给 `EngineSurfaces`；用平台 vsync **覆盖**默认 FramePump；业务经本层挂 Scene/Camera。
+_Avoid_：UI 框架（那是 Kuikly 本体）；第二套引擎；在 Demo 另起私有 View 名；自称唯一 UI 宿主；进程单例 Engine
+
+**UI 层（相对引擎）**：
+    引擎之上的宿主壳：OS 窗口/View、可选覆盖 FramePump、把 OS 面交给引擎。Kuikly / 原生 / CMP 等可多实现并存。
+_Avoid_：把 UI 层写成引擎的一部分；把 KuiklyScene3d 当成唯一合法宿主；绕过 Engine 自建唯一泵模型却当官方契约
 
 **Scene3dSurface**：
     Compose/Declarative 公开入口；Attr=`contentId` + `playing`。
@@ -21,13 +26,17 @@ _Avoid_：业务手写 acquire/present
 _Avoid_：KRWgpuSurface（已废弃命名）
 
 **Scene3dContentRegistry**：
-    common 侧 Scene/Camera → contentId，供原生岛取回。
-_Avoid_：把 Scene 序列化进 Attr JSON
+    common 侧 Scene/Camera → contentId，供原生 View 取回。
+_Avoid_：把 Scene 序列化进 Attr JSON（H5 分堆另用 `bridgeSceneJson`）
 
 **kmp-scene-3d**：
-    薄引擎核（Scene 图 / PBR Renderer）；本仓 api 依赖透出。
+    跨平台引擎核（Scene 图 / PBR Renderer）；与具体 UI 框架无关。
 _Avoid_：在本仓重实现 Mesh/PBR
 
-**kmp-wgpu / GpuSurface**：
-    Present Session + 细资源；宿主建 OS 表面后注入。
-_Avoid_：FullscreenPass / ModelPass 作引擎主路径
+**EngineSurface / EngineSurfaces**：
+    引擎公开建面契约；本 UI 层只调 `EngineSurfaces.create(平台 View, w, h)`，再经 `Engine` Present。
+_Avoid_：本仓持有 `GpuSurface`；调用 `AndroidSurfaces`/`IosSurfaces`/… 
+
+**图形后端 / kmp-wgpu**：
+    引擎首发 GPU 后端，**后期可换**。本 UI 层 **不** 直接依赖 `kmp-wgpu` / `kmp-wgpu-surface`。
+_Avoid_：FullscreenPass / ModelPass；本仓 `api`/`implementation` 裸依赖 wgpu

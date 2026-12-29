@@ -1,20 +1,44 @@
-# KuiklyScene3d 0.1 · 真机勾选
+# KuiklyScene3d · 真机勾选
 
-对齐 `kmp-wgpu` 0.7 Present 资源 + `kmp-scene-3d` `renderToSurface`。
+## 0.1 历史（GpuSurface + UI 外泵 · 不 Central）
+
+对齐当时 `kmp-wgpu` 0.7 + `renderToSurface(GpuSurface)`。**0.2 须四端重验**（下表勾选不自动继承）。
 
 | 端 | 清屏 Present | 多立方体 depth+PBR | 旋转外泵 | 备注 |
 |---|---|---|---|---|
-| Android | ☐ | ☐ | ☐ | Core `KRScene3dSurfaceView` 已接外泵；待真机 |
-| iOS | ☐ | ☐ | ☐ | `KRScene3dSurface` Metal host 已注册；`IOS_BRIDGE_PENDING` 至 IosSurfaces 泵齐 |
-| Ohos | ☐ | ☐ | ☐ | `KRScene3dSurface` XComponent 已注册；`OHOS_BRIDGE_PENDING` 至 OhosSurfaces 泵齐 |
-| H5 | ☐ | ☐ | ☐ | Core `KRScene3dSurfaceView` JsSurfaces+RAF；待浏览器勾选 |
+| Android | ☑ | ☑ | ☑ | Vivo：0.1 路径曾通 |
+| iOS | ☑ | ☑ | ☑ | Duo 模拟器：0.1 路径曾通 |
+| Ohos | ☐ | ☐ | ☐ | 0.1 未勾；改走 0.2 |
+| H5 | ☑ | ☑ | ☑ | 0.1 路径曾通（BGRA / Session fine） |
+
+## 0.2（EngineSurface · UI 零 wgpu · FramePump）
+
+对齐 scene **ADR 0004** / 本仓 **ADR 0002**。
+
+**编译门禁（2026-12-29）**：Android `assembleDebug` ☑ · H5 webpack ☑ · Core `iosSimulatorArm64` ☑ · `./ohos_build.sh` link ☑。Core `debugCompileClasspath` 无直接 `kmp-wgpu*`（仅 `kmp-scene-3d`）；wgpu 仅 runtime 经引擎 implementation。
+
+**视觉（2026-12-29 用户确认）**：四端均 ☑。
+
+| 端 | 清屏 Present | 多立方体 depth+PBR | Engine 泵（可覆盖 vsync） | 备注 |
+|---|---|---|---|---|
+| Android | ☑ | ☑ | ☑ | SM-A505F：用户确认 OK |
+| iOS | ☑ | ☑ | ☑ | Duo 模拟器：用户确认 OK |
+| Ohos | ☑ | ☑ | ☑ | 真机 `2LQ0223A27000225`：用户确认 OK；曾黑屏因 DeviceCaps tex2d=0，已修 |
+| H5 | ☑ | ☑ | ☑ | `8080`+`8083`：用户确认 OK（旋转持续） |
 
 失败端标 **BLOCKED** + 原因，勿假装四端齐。
 
+## Ohos 狗粮步骤
+
+1. `./ohos_build.sh`（产出 `ohosApp/entry/libs/arm64-v8a/libshared.so`，并确保同目录有 `libkmp_wgpu_native.so`）
+2. DevEco 打开 `ohosApp`，ohpm sync（含 `libscene3d_xc.so`）
+3. 自动签名后装 HAP；看 `onReady.backend` / 立方体旋转
+
 ## 发版清单（真机勾完后再打渠道）
 
-- Maven `io.github.sofarnobug:kuikly-scene-3d:0.1.0`
-- 依赖：`kmp-wgpu`/`kmp-wgpu-surface` **0.7.x**、`kmp-scene-3d` **0.1.x**
+- Maven `io.github.sofarnobug:kuikly-scene-3d:0.2.0`（0.1 仅历史）
+- 依赖：`kmp-scene-3d` **0.2.x**（Core 不直接依赖 wgpu；引擎 implementation 拉 wgpu 0.7）
 - 消费方注册：`renderViewExport(KRScene3dSurface.VIEW_NAME, …)`
 - 本地狗粮：`settings.gradle.kts` includeBuild `../kmp-wgpu` + `../kmp-scene-3d`；宿主 AGP/Gradle **8.13**
+- Ohos：`settings.ohos.gradle.kts` + KBA；coroutines 用 `1.8.0-KBA-002`
 - 签名：仅 `-Psign=true` 时签

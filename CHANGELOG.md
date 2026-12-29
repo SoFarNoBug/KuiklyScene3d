@@ -1,0 +1,14 @@
+# Changelog
+
+## Unreleased / 0.2.0 — 2026-12-29
+
+对齐引擎 ADR 0004 / 本仓 ADR 0002。
+
+- [CHANGE] Core 去掉直接依赖 `kmp-wgpu` / `kmp-wgpu-surface`；只依赖 `kmp-scene-3d:0.2.0` + Kuikly
+- [CHANGE] 四端 Present 改为 `EngineSurfaces` + `Engine` + 可覆盖 `FramePump`（Android Choreographer / H5 RAF / iOS·Ohos HostDriven + tick）
+- [CHANGE] Demo 立方体 yaw 旋转移到 `scene3dDemo`（业务侧），Present View 不再改 `node.rotation`
+- [FIX] Review `scene3d-0.2-api`：H5 分堆本地 yaw + bridge json 变更 re-put；Android 暂停停泵 / detach 先 destroy；`Engine.onRenderError` 接到 onError；Demo 去掉每帧 Compose state
+- [FIX] Ohos 黑屏：Ark 重建勿拆 GPU session / unregister Compose `contentId`；OnFrame 诊断；`tick` 透传 render 错
+- [FIX] Ohos 黑屏根因：`kmp-wgpu-native` DeviceCaps 在 HAL 回报 `maxTextureDimension2D=0` 时误拒 depth 贴图（抬底/跳过伪 0）
+- [DOCS] 术语统一为 Kuikly UI 层 / Present；ADR 0001 文件改名 `…-as-ui-adapter`
+- [NOTE] 0.1 本地历史；0.2 真机表见 `docs/device-check-list.md`（四端视觉已勾）

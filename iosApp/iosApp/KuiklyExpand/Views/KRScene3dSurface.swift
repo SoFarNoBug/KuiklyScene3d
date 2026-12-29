@@ -1,11 +1,10 @@
 import Metal
 import OpenKuiklyIOSRender
+import scene3dDemo
 import UIKit
 
 /**
- * iOS KR island: CAMetalLayer host for `KRScene3dSurface`.
- * Full Present pump (IosSurfaces.create → Renderer.renderToSurface) lands with native bridge;
- * this scaffold registers the view name and surfaces props/events for packaging parity.
+ * iOS KR Present: CAMetalLayer + CADisplayLink → Scene3dWgpuIosBridge (EngineSurfaces + FramePump).
  */
 @objc(KRScene3dSurface)
 public final class KRScene3dSurface: KRView {
@@ -13,6 +12,14 @@ public final class KRScene3dSurface: KRView {
     private var contentId: String = ""
     private var playing: Bool = true
     private var readyFired = false
+    private var sessionHandle: Int64 = 0
+    private var lastW: Int32 = 0
+    private var lastH: Int32 = 0
+    private var lastFrameTs: CFTimeInterval = 0
+    private var displayLink: CADisplayLink?
+    private var displayLinkProxy: DisplayLinkProxy?
+    private var tickLogRemaining: Int = 3
+    private var renderFailLogged = false
 
     @objc public var css_onReady: KuiklyRenderCallback?
     @objc public var css_onError: KuiklyRenderCallback?
@@ -36,34 +43,185 @@ public final class KRScene3dSurface: KRView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    @objc public var css_contentId: NSString? {
-        didSet {
-            contentId = (css_contentId as String?) ?? ""
-        }
+    deinit {
+        teardownSession()
     }
 
-    @objc public var css_playing: NSNumber? {
-        didSet {
-            playing = css_playing?.boolValue ?? true
+    /// 显式 setter（避免 Swift property 对 Kuikly 宏派发不兼容）。
+    @objc public func setCss_contentId(_ value: NSString?) {
+        let next = (value as String?) ?? ""
+        if next == contentId { return }
+        contentId = next
+        NSLog("[KRScene3dSurface] setCss_contentId=%@", next)
+    }
+
+    @objc public func setCss_playing(_ value: NSNumber?) {
+        playing = value?.boolValue ?? true
+        if playing {
+            ensureDisplayLink()
+        } else {
+            lastFrameTs = 0
         }
     }
 
     public override func didMoveToWindow() {
         super.didMoveToWindow()
-        guard window != nil else { return }
-        fireReadyOnce()
-        css_onError?(
-            [
-                "code": "IOS_BRIDGE_PENDING",
-                "message": "KRScene3dSurface Metal host registered; IosSurfaces pump not wired yet",
-            ] as NSDictionary
-        )
+        if window != nil {
+            // didMoveToWindow 常早于 layout / Compose 属性；有尺寸再 create。
+            tryEnsureSession()
+            ensureDisplayLink()
+        } else {
+            teardownSession()
+        }
     }
 
-    private func fireReadyOnce() {
+    public override func layoutSubviews() {
+        super.layoutSubviews()
+        metalHost.frame = bounds
+        metalHost.updateDrawableSize()
+        tryEnsureSession()
+        resizeSessionIfNeeded()
+    }
+
+    @objc fileprivate func onDisplayTick(_ link: CADisplayLink) {
+        guard playing, sessionHandle != 0, !contentId.isEmpty else {
+            if tickLogRemaining > 0 {
+                tickLogRemaining -= 1
+                NSLog(
+                    "[KRScene3dSurface] tick skip playing=%d handle=%lld contentId=%@",
+                    playing ? 1 : 0,
+                    sessionHandle,
+                    contentId
+                )
+            }
+            return
+        }
+        let now = link.timestamp
+        let dt: Float
+        if lastFrameTs == 0 {
+            dt = 1.0 / 60.0
+        } else {
+            dt = Float(min(max(now - lastFrameTs, 0), 0.1))
+        }
+        lastFrameTs = now
+        let ok = Scene3dWgpuIosBridge.shared.tick(
+            handle: sessionHandle,
+            contentId: contentId,
+            dtSecs: dt
+        )
+        if tickLogRemaining > 0 {
+            tickLogRemaining -= 1
+            NSLog("[KRScene3dSurface] tick ok=%d dt=%.4f", ok ? 1 : 0, dt)
+        }
+        if !ok {
+            let detail = Scene3dWgpuIosBridge.shared.lastTickError()
+            if !renderFailLogged {
+                renderFailLogged = true
+                NSLog("[KRScene3dSurface] RENDER_FAILED: %@", detail)
+            }
+            fireError(
+                code: "RENDER_FAILED",
+                message: detail.isEmpty ? "Scene3dWgpuIosBridge.tick failed" : detail
+            )
+        }
+    }
+
+    private func tryEnsureSession() {
+        guard window != nil, sessionHandle == 0 else { return }
+        metalHost.updateDrawableSize()
+        let size = metalHost.metalLayer.drawableSize
+        // 等 layout 出有效像素，避免 1x1 建 Session。
+        guard size.width >= 2, size.height >= 2 else { return }
+        ensureSession()
+    }
+
+    private func ensureSession() {
+        guard sessionHandle == 0 else { return }
+        metalHost.updateDrawableSize()
+        if metalHost.metalLayer.device == nil {
+            let msg = "CAMetalLayer.device is nil (MTLCreateSystemDefaultDevice failed)"
+            NSLog("[KRScene3dSurface] CREATE_FAILED: %@", msg)
+            fireError(code: "CREATE_FAILED", message: msg)
+            fireReadyOnce(backend: "wgpu-blocked")
+            return
+        }
+        let size = metalHost.metalLayer.drawableSize
+        let w = Int32(max(1, size.width.rounded()))
+        let h = Int32(max(1, size.height.rounded()))
+        let layerPtr = Int64(bitPattern: UInt64(UInt(bitPattern: Unmanaged.passUnretained(metalHost.metalLayer).toOpaque())))
+        let handle = Scene3dWgpuIosBridge.shared.create(
+            metalLayerPtr: layerPtr,
+            width: w,
+            height: h
+        )
+        if handle == 0 {
+            let detail = Scene3dWgpuIosBridge.shared.lastCreateError()
+            let msg = detail.isEmpty ? "IosSurfaces.create failed" : detail
+            NSLog("[KRScene3dSurface] CREATE_FAILED: %@", msg)
+            fireError(code: "CREATE_FAILED", message: msg)
+            fireReadyOnce(backend: "wgpu-blocked")
+            return
+        }
+        sessionHandle = handle
+        lastW = w
+        lastH = h
+        let backend = Scene3dWgpuIosBridge.shared.backendId(handle: handle)
+        NSLog("[KRScene3dSurface] onReady backend=%@ size=%dx%d contentId=%@", backend, w, h, contentId)
+        fireReadyOnce(backend: backend)
+    }
+
+    private func resizeSessionIfNeeded() {
+        guard sessionHandle != 0 else { return }
+        let size = metalHost.metalLayer.drawableSize
+        let w = Int32(max(1, size.width.rounded()))
+        let h = Int32(max(1, size.height.rounded()))
+        if w == lastW && h == lastH { return }
+        lastW = w
+        lastH = h
+        Scene3dWgpuIosBridge.shared.resize(handle: sessionHandle, width: w, height: h)
+    }
+
+    private func ensureDisplayLink() {
+        guard displayLink == nil else { return }
+        let proxy = DisplayLinkProxy()
+        proxy.owner = self
+        displayLinkProxy = proxy
+        let link = CADisplayLink(target: proxy, selector: #selector(DisplayLinkProxy.tick(_:)))
+        link.add(to: .main, forMode: .common)
+        displayLink = link
+    }
+
+    private func teardownSession() {
+        displayLink?.invalidate()
+        displayLink = nil
+        displayLinkProxy = nil
+        lastFrameTs = 0
+        if sessionHandle != 0 {
+            Scene3dWgpuIosBridge.shared.destroy(handle: sessionHandle)
+            sessionHandle = 0
+        }
+        if !contentId.isEmpty {
+            Scene3dWgpuIosBridge.shared.unregisterContent(contentId: contentId)
+        }
+        readyFired = false
+    }
+
+    private func fireReadyOnce(backend: String) {
         guard !readyFired else { return }
         readyFired = true
-        css_onReady?(["backend": "metal-stub"] as NSDictionary)
+        css_onReady?(["backend": backend] as NSDictionary)
+    }
+
+    private func fireError(code: String, message: String) {
+        css_onError?(["code": code, "message": message] as NSDictionary)
+    }
+}
+
+private final class DisplayLinkProxy: NSObject {
+    weak var owner: KRScene3dSurface?
+
+    @objc func tick(_ link: CADisplayLink) {
+        owner?.onDisplayTick(link)
     }
 }
 
@@ -74,10 +232,17 @@ private final class MetalHostView: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
+        isOpaque = true
+        contentScaleFactor = UIScreen.main.nativeScale
+        // wgpu CoreAnimationLayer 要求 layer.device 非空；缺省 device 会导致 create_metal 失败。
+        if let device = MTLCreateSystemDefaultDevice() {
+            metalLayer.device = device
+        }
         metalLayer.pixelFormat = .bgra8Unorm
         metalLayer.framebufferOnly = true
-        metalLayer.contentsScale = UIScreen.main.scale
+        metalLayer.contentsScale = contentScaleFactor
         backgroundColor = .black
+        updateDrawableSize()
     }
 
     @available(*, unavailable)
@@ -85,12 +250,28 @@ private final class MetalHostView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if let window {
+            contentScaleFactor = window.screen.nativeScale
+            metalLayer.contentsScale = contentScaleFactor
+            updateDrawableSize()
+        }
+    }
+
+    func updateDrawableSize() {
+        let scale = contentScaleFactor > 0 ? contentScaleFactor : UIScreen.main.nativeScale
+        let next = CGSize(
+            width: max(1, floor(bounds.width * scale)),
+            height: max(1, floor(bounds.height * scale))
+        )
+        if metalLayer.drawableSize != next {
+            metalLayer.drawableSize = next
+        }
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
-        let scale = UIScreen.main.scale
-        metalLayer.drawableSize = CGSize(
-            width: max(1, bounds.width * scale),
-            height: max(1, bounds.height * scale),
-        )
+        updateDrawableSize()
     }
 }

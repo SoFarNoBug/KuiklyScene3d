@@ -1,6 +1,7 @@
 package com.jlj.kuiklyscene3dui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import com.jlj.kmp.scene3d.CuboidGeometry
 import com.jlj.kmp.scene3d.DirectionalLight
 import com.jlj.kmp.scene3d.Engine
@@ -15,6 +16,7 @@ import com.tencent.kuikly.compose.foundation.layout.fillMaxSize
 import com.tencent.kuikly.compose.setContent
 import com.tencent.kuikly.compose.ui.Modifier
 import com.tencent.kuikly.core.annotations.Page
+import kotlinx.coroutines.delay
 
 /**
  * Dogfood: multi-cuboid PBR scene via library [Scene3dSurface].
@@ -87,6 +89,19 @@ private fun Scene3dDemoScreen(
     scene: com.jlj.kmp.scene3d.Scene,
     camera: PerspectiveCamera,
 ) {
+    // 同堆：直接改 Scene（勿用 Compose state，避免每帧重编码 bridgeJson）
+    // H5 分堆：View 内见 bridge 拷贝上的本地 yaw（KRScene3dSurfaceView.js）
+    LaunchedEffect(scene) {
+        var yawRad = 0f
+        while (true) {
+            delay(16)
+            yawRad += 0.016f * 0.6f
+            scene.nodes.forEachIndexed { index, node ->
+                val base = index * 1.2f
+                node.rotation = Vec3(0f, yawRad + base, 0f)
+            }
+        }
+    }
     Box(modifier = Modifier.fillMaxSize()) {
         Scene3dSurface(
             scene = scene,
