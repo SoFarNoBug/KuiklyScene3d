@@ -39,6 +39,27 @@
 | Ohos | ☐ | ☐ | |
 | H5 | ☐ | ☐ | |
 
+## 0.4 Content-Complete（真 GLB · 点光 · ADR 0006）
+
+对齐引擎 **0.4** / Demo `IrGltfLoader` + `GltfMinimalGlb` + `PointLight`。
+
+**编译门禁（2026-12-29）**：引擎三包 Android+JS+iOS sim ☑ · Kuikly Core+Demo+`assembleDebug` ☑ · `./ohos_build.sh` link ☑（含 `libkmp_draco_native.so`）。
+
+| 端 | GLB 可见 | 点光可见 | 备注 |
+|---|---|---|---|
+| Android | ☐ | ☐ | |
+| iOS | ☐ | ☐ | |
+| Ohos | ☐ | ☐ | |
+| H5 | ☐ | ☐ | 人手勾；工程门禁另跑 `npm run h5-smoke`（见下），冒烟绿 ≠ 本表 ☑ |
+
+### H5 冒烟怎么跑
+
+```bash
+npm install && npm run h5-smoke
+# 产物：build/h5-smoke/summary.json + 各页截图
+# 动 H5 Present / models·lights / 静态资源 / glTF·Draco 路径后须先绿再回报
+```
+
 ## Ohos 狗粮步骤
 
 1. `./ohos_build.sh`（产出 `ohosApp/entry/libs/arm64-v8a/libshared.so`，并确保同目录有 `libkmp_wgpu_native.so`）
@@ -47,9 +68,9 @@
 
 ## 发版清单（真机勾完后再打渠道）
 
-- Maven `io.github.sofarnobug:kuikly-scene-3d:0.3.0`（0.1/0.2 历史）
-- 依赖：`kmp-scene-3d` **0.3.x**（Core 不直接依赖 wgpu；引擎 implementation 拉 wgpu 0.7）
+- Maven `io.github.sofarnobug:kuikly-scene-3d:0.4.0`（0.1–0.3 历史）
+- 依赖：`kmp-scene-3d` **0.4.x**（Core 不直接依赖 wgpu；Demo 可选 `kmp-scene-3d-gltf`）
 - 消费方注册：`renderViewExport(KRScene3dSurface.VIEW_NAME, …)`
-- 本地狗粮：`settings.gradle.kts` includeBuild `../kmp-wgpu` + `../kmp-scene-3d`；宿主 AGP/Gradle **8.13**
+- 本地狗粮：`settings.gradle.kts` includeBuild `../kmp-wgpu` + `../kmp-scene-3d` + `../kmp-draco`；宿主 AGP/Gradle **8.13**
 - Ohos：`settings.ohos.gradle.kts` + KBA；coroutines 用 `1.8.0-KBA-002`
 - 签名：仅 `-Psign=true` 时签

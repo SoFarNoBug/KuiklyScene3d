@@ -1,0 +1,11 @@
+{
+  "name": "kuikly-scene3d-h5-smoke",
+  "private": true,
+  "scripts": {
+    "h5-smoke": "node scripts/h5-smoke.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.1",
+    "pngjs": "^7.0.0"
+  }
+}

@@ -50,12 +50,14 @@ kotlin {
             isStatic = true
             export(project(":KuiklyScene3dCore"))
         }
+        extraSpecAttributes["resources"] = "['src/commonMain/assets/**']"
     }
 
     sourceSets {
         val commonMain by getting {
             dependencies {
                 api(project(":KuiklyScene3dCore"))
+                implementation("io.github.sofarnobug:kmp-scene-3d-gltf:0.4.0")
                 implementation("com.tencent.kuikly-open:core:${Version.getKuiklyVersion()}")
                 implementation("com.tencent.kuikly-open:core-annotations:${Version.getKuiklyVersion()}")
                 implementation("com.tencent.kuikly-open:compose:${Version.getKuiklyVersion()}")
@@ -101,6 +103,11 @@ android {
     defaultConfig {
         minSdk = 21
         targetSdk = 30
+    }
+    sourceSets {
+        named("main") {
+            assets.srcDirs("src/commonMain/assets")
+        }
     }
 }
 

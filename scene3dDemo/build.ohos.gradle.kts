@@ -22,6 +22,7 @@ kotlin {
             val runtimeLibDir = rootProject.projectDir.resolve("ohosApp/entry/libs/arm64-v8a").absolutePath
             linkerOpts += "-L$runtimeLibDir"
             linkerOpts += "-lkmp_wgpu_native"
+            linkerOpts += "-lkmp_draco_native"
             linkerOpts += "-rpath"
             linkerOpts += "\$ORIGIN"
             linkerOpts += "-u"
@@ -38,6 +39,8 @@ kotlin {
             linkerOpts += "scene3d_ohos_bridge_backend_id"
             linkerOpts += "-u"
             linkerOpts += "scene3d_ohos_bridge_unregister_content"
+            linkerOpts += "-u"
+            linkerOpts += "scene3d_demo_set_resfile_dir"
         }
     }
 
@@ -45,6 +48,7 @@ kotlin {
         val commonMain by getting {
             dependencies {
                 api(project(":KuiklyScene3dCore"))
+                implementation("io.github.sofarnobug:kmp-scene-3d-gltf:0.4.0")
                 implementation("com.tencent.kuikly-open:core:${Version.getKuiklyOhosVersion()}")
                 implementation("com.tencent.kuikly-open:core-annotations:${Version.getKuiklyOhosVersion()}")
                 implementation("com.tencent.kuikly-open:compose:${Version.getKuiklyOhosVersion()}")
@@ -77,5 +81,10 @@ android {
     defaultConfig {
         minSdk = 21
         targetSdk = 30
+    }
+    sourceSets {
+        named("main") {
+            assets.srcDirs("src/commonMain/assets")
+        }
     }
 }

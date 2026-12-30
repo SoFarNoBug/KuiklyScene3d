@@ -29,6 +29,13 @@ includeBuild("../kmp-wgpu") {
 includeBuild("../kmp-scene-3d") {
     dependencySubstitution {
         substitute(module("io.github.sofarnobug:kmp-scene-3d")).using(project(":kmp-scene-3d"))
+        substitute(module("io.github.sofarnobug:kmp-gltf")).using(project(":kmp-gltf"))
+        substitute(module("io.github.sofarnobug:kmp-scene-3d-gltf")).using(project(":kmp-scene-3d-gltf"))
+    }
+}
+includeBuild("../kmp-draco") {
+    dependencySubstitution {
+        substitute(module("io.github.sofarnobug:kmp-draco")).using(project(":kmp-draco"))
     }
 }
 

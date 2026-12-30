@@ -51,6 +51,32 @@
 <body>
 <div id="root"></div>
 <script src="http://127.0.0.1:8083/nativevue2.js" type="text/javascript"></script>
+<!-- kmp-draco：独立 __kmp_draco_bindgen，避免与 wgpu wasm_bindgen 冲突（Tokyo 等 Draco 网格） -->
+<script src="kmp-draco-native/kmp_draco_native.js" type="text/javascript"></script>
+<script src="kmp-draco-native/kmp_draco_glue.js" type="text/javascript"></script>
+<script type="text/javascript">
+  (function () {
+    if (window.__kmpDraco) {
+      window.__kmpDraco.ready = false;
+    }
+    if (typeof __kmp_draco_bindgen !== 'function') {
+      console.warn('kmp-draco: __kmp_draco_bindgen missing');
+      if (window.__kmpDraco) window.__kmpDraco.error = 'bindgen missing';
+      return;
+    }
+    __kmp_draco_bindgen('kmp-draco-native/kmp_draco_native_bg.wasm')
+      .then(function () {
+        if (window.__kmpDraco) window.__kmpDraco.ready = true;
+      })
+      .catch(function (e) {
+        console.warn('kmp-draco wasm init failed', e);
+        if (window.__kmpDraco) {
+          window.__kmpDraco.ready = false;
+          window.__kmpDraco.error = (e && e.message) ? e.message : String(e);
+        }
+      });
+  })();
+</script>
 <!-- kmp-wgpu-native wasm（no-modules）；失败时 __kmpWgpu.ready=false，Kotlin 侧 BLOCKED -->
 <script src="kmp-wgpu-native/kmp_wgpu_native.js" type="text/javascript"></script>
 <script type="text/javascript">

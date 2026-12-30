@@ -6,7 +6,7 @@
 
 |         |                                                          |
 | ------- | -------------------------------------------------------- |
-| Maven   | `io.github.sofarnobug:kuikly-scene-3d:0.3.0`（渠道待发；含 `onPerf`） |
+| Maven   | `io.github.sofarnobug:kuikly-scene-3d:0.4.0`（渠道待发；Content-Complete 同波） |
 | 模块      | `:KuiklyScene3dCore` · `:scene3dDemo` · 四端 App           |
 | 包名      | `com.jlj.kuiklyscene3d` / Demo `com.jlj.kuiklyscene3dui` |
 | 端       | Android / iOS / 鸿蒙 / H5                                  |
@@ -131,10 +131,17 @@ sh ohosApp/runOhosApp.sh   # 需签名 + hdc 设备
 
 ```bash
 ./gradlew :scene3dDemo:packLocalJSBundleDebug :h5App:jsBrowserDevelopmentWebpack
+bash scripts/prepare-h5-serve.sh
 node static_server/serve/index.js
 # 另起静态服托管 h5App/build/kotlin-webpack/js/developmentExecutable
-# （含 index.html、h5App.js、kmp-wgpu-native）
 # http://127.0.0.1:8080/?page_name=home
+```
+
+**H5 冒烟**（工程门禁；≠ 真机勾选）
+
+```bash
+npm install          # 首次；依赖 Playwright（默认走本机 Chrome channel）
+npm run h5-smoke     # 全量 rebuild + Playwright 双 oracle → build/h5-smoke/
 ```
 
 勾选表：[docs/device-check-list.md](docs/device-check-list.md)。

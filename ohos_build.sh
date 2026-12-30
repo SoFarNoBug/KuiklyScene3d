@@ -25,14 +25,23 @@ echo "OHOS_SDK_HOME=$OHOS_SDK_HOME"
 export KUIKLY_AGP_VERSION=7.4.2
 export KUIKLY_KOTLIN_VERSION=2.0.21-KBA-010
 
-WGPU_SO_SRC="../kmp-wgpu/kmp-wgpu-native/dist/ohos/libkmp_wgpu_native.so"
 SO_DST="ohosApp/entry/libs/arm64-v8a"
+mkdir -p "$SO_DST"
+
+WGPU_SO_SRC="../kmp-wgpu/kmp-wgpu-native/dist/ohos/libkmp_wgpu_native.so"
 if [ -f "$WGPU_SO_SRC" ]; then
-  mkdir -p "$SO_DST"
   cp -f "$WGPU_SO_SRC" "$SO_DST/"
   echo "copied libkmp_wgpu_native.so -> $SO_DST"
 else
   echo "[Warn] missing $WGPU_SO_SRC — link may fail without -lkmp_wgpu_native"
+fi
+
+DRACO_SO_SRC="../kmp-draco/kmp-draco-native/dist/ohos/arm64-v8a/libkmp_draco_native.so"
+if [ -f "$DRACO_SO_SRC" ]; then
+  cp -f "$DRACO_SO_SRC" "$SO_DST/"
+  echo "copied libkmp_draco_native.so -> $SO_DST"
+else
+  echo "[Warn] missing $DRACO_SO_SRC — link may fail without -lkmp_draco_native"
 fi
 
 echo "[1/2] linkSharedDebugSharedOhosArm64..."

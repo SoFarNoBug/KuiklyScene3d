@@ -5,7 +5,7 @@
 
 **产品名：** `kuikly_scene_3d`  
 **Maven：** `io.github.sofarnobug:kuikly-scene-3d`  
-**版本：** `0.1.x` 本地历史；**`0.2`** 见 [ADR 0002](docs/adr/0002-kuikly-ui-layer-zero-wgpu-0.2.md)（对齐引擎 ADR 0004）。**`0.3`** = 透传引擎 FramePerf（`onPerf`）；对齐引擎 [ADR 0005](../../kmp-scene-3d/docs/adr/0005-frame-perf-push-contract-0.3.md)（相对路径以并列仓为准）。
+**版本：** `0.1.x` 历史；**`0.2`** [ADR 0002](docs/adr/0002-kuikly-ui-layer-zero-wgpu-0.2.md)；**`0.3`** `onPerf`（引擎 ADR 0005）；**`0.4`** 同波引擎 Content-Complete（真 glb / 贴图法线 / 点光；引擎 [ADR 0006](../../kmp-scene-3d/docs/adr/0006-content-complete-0.4.md)）。版本板：引擎 [roadmap](../../kmp-scene-3d/docs/roadmap.md)。
 
 ## Language
 
@@ -36,6 +36,14 @@ _Avoid_：把 Scene 序列化进 Attr JSON（H5 分堆另用 `bridgeSceneJson`�
 **kmp-scene-3d**：
     跨平台引擎核（Scene 图 / PBR Renderer）；与具体 UI 框架无关。
 _Avoid_：在本仓重实现 Mesh/PBR
+
+**kmp-scene-3d-gltf / kmp-gltf**：
+    引擎同仓可选包：加载真 glb 时由 Demo/业务 `implementation` 桥包；Core 可不强制捆绑 Draco。
+_Avoid_：在 Kuikly Core 解析 glb；依赖 holm-gltf
+
+**H5 冒烟**：
+    仓内 `scripts/h5-smoke.mjs`（Playwright）：全量重建后对 home / models(SittingBox+Tokyo) / lights 做双 oracle（`__scene3dDiag`·draws/tris + 画布中心 luma）；产物 `build/h5-smoke/`。绿只证明工程门禁，**不**代替 `device-check-list` 真机勾选。
+_Avoid_：把冒烟绿当成 0.4 H5 已勾；用会话里手工点浏览器当唯一验收
 
 **EngineSurface / EngineSurfaces**：
     引擎公开建面契约；本 UI 层只调 `EngineSurfaces.create(平台 View, w, h)`，再经 `Engine` Present。

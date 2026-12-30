@@ -4,8 +4,8 @@
 
 - 产品：**kuikly_scene_3d**（`kmp-scene-3d` 的 **Kuikly UI 层**，可发布）
 - 模块：`:KuiklyScene3dCore` + `:scene3dDemo` + 四端 App
-- Maven：`io.github.sofarnobug:kuikly-scene-3d`（**0.3** 目标含 `onPerf`；**0.2** Present 已定；0.1 本地历史）
-- 依赖（0.2+）：`kmp-scene-3d` + Kuikly；**禁止** Core 直接依赖 `kmp-wgpu*`（开发可用 includeBuild 旁路引擎）；**0.3** 对齐引擎 ADR 0005
+- Maven：`io.github.sofarnobug:kuikly-scene-3d`（**0.3** 含 `onPerf`；**0.4** 同波引擎 Content-Complete，见引擎 ADR 0006）
+- 依赖（0.2+）：`kmp-scene-3d` + Kuikly；**禁止** Core 直接依赖 `kmp-wgpu*`；真 glb 经引擎桥包 `kmp-scene-3d-gltf`（Demo/业务按需），不解析进 Core
 
 ## 接手阅读顺序
 

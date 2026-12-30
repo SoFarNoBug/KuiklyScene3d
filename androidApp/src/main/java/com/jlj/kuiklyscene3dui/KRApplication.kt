@@ -6,6 +6,7 @@ class KRApplication : Application() {
 
     init {
         application = this
+        DemoAndroidAssets.init(this)
     }
 
     companion object {

@@ -2,16 +2,20 @@ package com.jlj.kuiklyscene3d
 
 import com.jlj.kmp.scene3d.CuboidGeometry
 import com.jlj.kmp.scene3d.DirectionalLight
+import com.jlj.kmp.scene3d.Mat4
 import com.jlj.kmp.scene3d.Mesh
 import com.jlj.kmp.scene3d.Node
 import com.jlj.kmp.scene3d.PerspectiveCamera
 import com.jlj.kmp.scene3d.PhysicallyBasedMaterial
+import com.jlj.kmp.scene3d.PointLight
 import com.jlj.kmp.scene3d.Scene
 import com.jlj.kmp.scene3d.Vec3
 
 /**
- * H5 NVI bridge: serialize Scene/Camera across nativevue2 ↔ h5App heap split.
- * MVP encodes cuboid AABB + PBR factors.
+ * @CreateDate: 2026/12/29
+ * @Author: sofarnobug
+ * @Description: H5 NVI 桥：跨堆序列化 Scene/Camera。
+ * 网格仍近似为 cuboid AABB；支持点光、localTransform、子节点。
  */
 object Scene3dBridgeCodec {
     fun encode(scene: Scene, camera: PerspectiveCamera): String {
@@ -27,12 +31,23 @@ object Scene3dBridgeCodec {
         sb.append("\"F\":").append(camera.far)
         sb.append("},")
         sb.append("\"L\":[")
-        scene.lights.forEachIndexed { i, light ->
+        scene.directionalLights.forEachIndexed { i, light ->
             if (i > 0) sb.append(',')
             sb.append('{')
             appendVec3(sb, "d", light.direction).append(',')
             appendVec3(sb, "c", light.color).append(',')
             sb.append("\"i\":").append(light.intensity)
+            sb.append('}')
+        }
+        sb.append("],")
+        sb.append("\"P\":[")
+        scene.pointLights.forEachIndexed { i, light ->
+            if (i > 0) sb.append(',')
+            sb.append('{')
+            appendVec3(sb, "p", light.position).append(',')
+            appendVec3(sb, "c", light.color).append(',')
+            sb.append("\"i\":").append(light.intensity).append(',')
+            sb.append("\"r\":").append(light.range)
             sb.append('}')
         }
         sb.append("],")
@@ -71,6 +86,17 @@ object Scene3dBridgeCodec {
                     ),
                 )
             }
+            root.arr("P")?.forEach { item ->
+                val o = item as? JsObj ?: return@forEach
+                scene.addLight(
+                    PointLight(
+                        position = o.vec3("p") ?: Vec3.ZERO,
+                        color = o.vec3("c") ?: Vec3(1f, 1f, 1f),
+                        intensity = o.num("i") ?: 1f,
+                        range = o.num("r") ?: 10f,
+                    ),
+                )
+            }
             root.arr("N")?.forEach { item ->
                 val o = item as? JsObj ?: return@forEach
                 decodeNode(o)?.let { scene.addNode(it) }
@@ -85,6 +111,15 @@ object Scene3dBridgeCodec {
         appendVec3(sb, "p", node.position).append(',')
         appendVec3(sb, "r", node.rotation).append(',')
         appendVec3(sb, "s", node.scale).append(',')
+        val lt = node.localTransform
+        if (lt != null) {
+            sb.append("\"M\":[")
+            for (i in 0 until 16) {
+                if (i > 0) sb.append(',')
+                sb.append(lt.m[i])
+            }
+            sb.append("],")
+        }
         val mesh = node.mesh
         val size = mesh?.let { estimateCuboidSize(it) } ?: floatArrayOf(1f, 1f, 1f)
         sb.append("\"sz\":[").append(size[0]).append(',').append(size[1]).append(',').append(size[2]).append("],")
@@ -94,17 +129,27 @@ object Scene3dBridgeCodec {
             .append(rgba[2]).append(',').append(rgba.getOrElse(3) { 1f }).append("],")
         sb.append("\"m\":").append(mat?.metallic ?: 0f).append(',')
         sb.append("\"R\":").append(mat?.roughness ?: 0.5f)
+        if (node.children.isNotEmpty()) {
+            sb.append(",\"C\":[")
+            node.children.forEachIndexed { i, child ->
+                if (i > 0) sb.append(',')
+                encodeNode(sb, child)
+            }
+            sb.append(']')
+        }
         sb.append('}')
     }
 
     private fun decodeNode(o: JsObj): Node? {
         val sz = o.floatArr("sz") ?: floatArrayOf(1f, 1f, 1f)
         val bc = o.floatArr("bc") ?: floatArrayOf(1f, 1f, 1f, 1f)
-        return Node(
+        val matrix = o.floatArr("M")?.takeIf { it.size >= 16 }?.let { Mat4(it.copyOf(16)) }
+        val node = Node(
             name = o.str("name") ?: "",
             position = o.vec3("p") ?: Vec3.ZERO,
             rotation = o.vec3("r") ?: Vec3.ZERO,
             scale = o.vec3("s") ?: Vec3.ONE,
+            localTransform = matrix,
             mesh = CuboidGeometry.create(
                 width = sz.getOrElse(0) { 1f },
                 height = sz.getOrElse(1) { 1f },
@@ -121,6 +166,11 @@ object Scene3dBridgeCodec {
                 roughness = o.num("R") ?: 0.5f,
             ),
         )
+        o.arr("C")?.forEach { item ->
+            val childObj = item as? JsObj ?: return@forEach
+            decodeNode(childObj)?.let { node.addChild(it) }
+        }
+        return node
     }
 
     private fun estimateCuboidSize(mesh: Mesh): FloatArray {

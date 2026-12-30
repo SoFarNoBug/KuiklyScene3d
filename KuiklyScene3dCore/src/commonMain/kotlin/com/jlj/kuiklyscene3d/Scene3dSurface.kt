@@ -43,10 +43,34 @@ class Scene3dSurfaceAttr : ComposeAttr() {
         return this
     }
 
+    /** H5 分堆宿主自转相位（与 [SceneSpinYAnimator.phasePerIndex] 对齐）。 */
+    fun spinPhasePerIndex(value: Float): Scene3dSurfaceAttr {
+        PROP_SPIN_PHASE with value
+        return this
+    }
+
+    /** H5 分堆宿主自转角速度 rad/s。 */
+    fun spinSpeed(value: Float): Scene3dSurfaceAttr {
+        PROP_SPIN_SPEED with value
+        return this
+    }
+
+    /**
+     * H5：相对 assets 的 glb 路径（如 `models/SittingBox.glb`）。
+     * 非空时宿主自行 fetch + IrGltfLoader，忽略 bridge 节点列表。
+     */
+    fun modelAsset(path: String): Scene3dSurfaceAttr {
+        PROP_MODEL_ASSET with path
+        return this
+    }
+
     companion object {
         const val PROP_CONTENT_ID = "contentId"
         const val PROP_PLAYING = "playing"
         const val PROP_BRIDGE_SCENE_JSON = "bridgeSceneJson"
+        const val PROP_SPIN_PHASE = "spinPhasePerIndex"
+        const val PROP_SPIN_SPEED = "spinSpeed"
+        const val PROP_MODEL_ASSET = "modelAsset"
         const val DEFAULT_PLAYING = true
     }
 }
@@ -84,6 +108,10 @@ fun Scene3dSurface(
     camera: PerspectiveCamera,
     modifier: Modifier = Modifier,
     playing: Boolean = true,
+    spinPhasePerIndex: Float = SceneSpinYAnimator.DEFAULT_PHASE,
+    spinSpeed: Float = SceneSpinYAnimator.DEFAULT_SPEED,
+    /** H5 宿主真模路径；同堆端可传但 View 不读。 */
+    modelAssetPath: String? = null,
     onReady: (() -> Unit)? = null,
     onError: ((code: String, message: String) -> Unit)? = null,
     onPerf: ((FramePerfSample) -> Unit)? = null,
@@ -99,6 +127,9 @@ fun Scene3dSurface(
                 bridgeSceneJson(bridgeJson)
                 contentId(contentId)
                 playing(playing)
+                spinPhasePerIndex(spinPhasePerIndex)
+                spinSpeed(spinSpeed)
+                modelAsset(modelAssetPath.orEmpty())
             }
             view.getViewEvent().apply {
                 onReady {

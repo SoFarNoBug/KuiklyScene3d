@@ -3,6 +3,7 @@ package com.jlj.kuiklyscene3dui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -15,6 +16,7 @@ import com.jlj.kmp.scene3d.PhysicallyBasedMaterial
 import com.jlj.kmp.scene3d.Scene
 import com.jlj.kmp.scene3d.Vec3
 import com.jlj.kuiklyscene3d.Scene3dSurface
+import com.jlj.kuiklyscene3d.SceneSpinYAnimator
 import com.jlj.kuiklyscene3dui.base.BasePager
 import com.tencent.kuikly.compose.foundation.background
 import com.tencent.kuikly.compose.foundation.clickable
@@ -82,31 +84,40 @@ private fun Scene3dPerfScreen(
         mutableStateOf(PerfLoad.S1_9)
     }
     var perfText by remember { mutableStateOf("fps=— frameMs=— draws=— tris=—") }
+    val spin = remember {
+        SceneSpinYAnimator(
+            phasePerIndex = SceneSpinYAnimator.PERF_PHASE,
+            speedRadPerSec = SceneSpinYAnimator.PERF_SPEED,
+        )
+    }
 
     LaunchedEffect(scene, load) {
+        // 同堆端 tick；负载切换后重采 base。H5 宿主用同一 phase/speed prop。
+        spin.reset()
         if (load == PerfLoad.S0) return@LaunchedEffect
-        var yawRad = 0f
         while (true) {
             delay(16)
-            yawRad += 0.016f * 0.5f
-            scene.nodes.forEachIndexed { index, node ->
-                node.rotation = Vec3(0f, yawRad + index * 0.15f, 0f)
-            }
+            spin.tick(scene, 0.016f)
         }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Scene3dSurface(
-            scene = scene,
-            camera = camera,
-            modifier = Modifier.fillMaxSize(),
-            playing = true,
-            onPerf = { sample ->
-                val ms = ((sample.frameMs * 10f).toInt() / 10f)
-                perfText =
-                    "fps=${sample.fps.toInt()} frameMs=${ms} draws=${sample.drawCalls} tris=${sample.triangleApprox}"
-            },
-        )
+        // H5 分堆：负载切换后须重建 View，否则宿主仍吃初次 bridgeSceneJson。
+        key(load) {
+            Scene3dSurface(
+                scene = scene,
+                camera = camera,
+                modifier = Modifier.fillMaxSize(),
+                playing = true,
+                spinPhasePerIndex = SceneSpinYAnimator.PERF_PHASE,
+                spinSpeed = SceneSpinYAnimator.PERF_SPEED,
+                onPerf = { sample ->
+                    val ms = ((sample.frameMs * 10f).toInt() / 10f)
+                    perfText =
+                        "fps=${sample.fps.toInt()} frameMs=${ms} draws=${sample.drawCalls} tris=${sample.triangleApprox}"
+                },
+            )
+        }
         Column(
             modifier = Modifier
                 .align(Alignment.TopStart)

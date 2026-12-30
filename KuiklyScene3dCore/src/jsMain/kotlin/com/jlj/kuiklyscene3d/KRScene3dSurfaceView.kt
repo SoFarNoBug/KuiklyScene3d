@@ -5,14 +5,24 @@ import com.jlj.kmp.scene3d.EngineSurfaces
 import com.jlj.kmp.scene3d.FramePerfListener
 import com.jlj.kmp.scene3d.FramePerfSample
 import com.jlj.kmp.scene3d.FramePump
+import com.jlj.kmp.scene3d.Mesh
+import com.jlj.kmp.scene3d.PerspectiveCamera
+import com.jlj.kmp.scene3d.PointLight
+import com.jlj.kmp.scene3d.Scene
 import com.jlj.kmp.scene3d.Vec3
+import com.jlj.kmp.scene3d.gltf.IrGltfLoader
 import com.tencent.kuikly.core.render.web.export.IKuiklyRenderViewExport
 import com.tencent.kuikly.core.render.web.ktx.KuiklyRenderCallback
 import kotlinx.browser.document
 import kotlinx.browser.window
+import org.khronos.webgl.ArrayBuffer
+import org.khronos.webgl.Uint8Array
 import org.w3c.dom.Element
 import org.w3c.dom.HTMLCanvasElement
 import org.w3c.dom.HTMLElement
+import org.w3c.fetch.Response
+import kotlin.math.max
+import kotlin.math.tan
 
 /**
  * @CreateDate: 2026/12/29
@@ -24,6 +34,7 @@ class KRScene3dSurfaceView : IKuiklyRenderViewExport {
 
     private var _contentId: String = ""
     private var _bridgeSceneJson: String = ""
+    private var _modelAsset: String = ""
     private var _playing: Boolean = true
     private var _engine: Engine? = null
     private var _creating: Boolean = false
@@ -35,10 +46,16 @@ class KRScene3dSurfaceView : IKuiklyRenderViewExport {
     private var _readyPollId: Int = 0
     private var _readyPollAttempts: Int = 0
     private var _lastAppliedBridgeJson: String = ""
-    /** true = 内容来自 bridge decode（分堆拷贝），View 内需本地 yaw。 */
+    private var _lastLoadedModelAsset: String = ""
+    /** 正在加载的 asset；防止 bridge 每帧推送时反复 ++seq 取消未完成的 fetch。 */
+    private var _loadingModelAsset: String = ""
+    private var _modelLoadSeq: Int = 0
+    /** true = 内容来自 bridge decode / modelAsset（分堆拷贝），宿主跑与 Demo 同一套 SceneSpinYAnimator。 */
     private var _contentFromBridge: Boolean = false
-    private var _yawRad: Float = 0f
-    private var _framePump: RafFramePump? = null
+    private val _spinAnimator = SceneSpinYAnimator()
+    private var _framePump: IntervalFramePump? = null
+    /** modelAsset 模式下最近一次 bridge 解码的灯光/相机（不含 AABB 节点）。 */
+    private var _bridgeMeta: Pair<Scene, PerspectiveCamera>? = null
 
     init {
         canvas.style.apply {
@@ -65,6 +82,16 @@ class KRScene3dSurfaceView : IKuiklyRenderViewExport {
                 ensureSession()
                 true
             }
+            Scene3dSurfaceAttr.PROP_MODEL_ASSET -> {
+                val next = propValue.toString().trim()
+                if (next != _modelAsset) {
+                    _modelAsset = next
+                    _lastLoadedModelAsset = ""
+                    _loadingModelAsset = ""
+                    applyBridgeIfNeeded()
+                }
+                true
+            }
             Scene3dSurfaceAttr.PROP_PLAYING -> {
                 _playing = when (propValue) {
                     is Boolean -> propValue
@@ -72,6 +99,14 @@ class KRScene3dSurfaceView : IKuiklyRenderViewExport {
                     else -> propValue.toString().toIntOrNull()?.let { it != 0 } ?: true
                 }
                 syncPlaying()
+                true
+            }
+            Scene3dSurfaceAttr.PROP_SPIN_PHASE -> {
+                _spinAnimator.phasePerIndex = propAsFloat(propValue, SceneSpinYAnimator.DEFAULT_PHASE)
+                true
+            }
+            Scene3dSurfaceAttr.PROP_SPIN_SPEED -> {
+                _spinAnimator.speedRadPerSec = propAsFloat(propValue, SceneSpinYAnimator.DEFAULT_SPEED)
                 true
             }
             Scene3dSurfaceEvent.ON_READY -> {
@@ -134,18 +169,14 @@ class KRScene3dSurfaceView : IKuiklyRenderViewExport {
             height = h,
             onSuccess = { surface ->
                 _creating = false
-                val pump = RafFramePump(
+                val pump = IntervalFramePump(
                     isActive = { _playing && _attached },
                     beforeFrame = { dt ->
                         syncCanvasSize()
                         applyBridgeIfNeeded()
-                        val entry = Scene3dContentRegistry.get(_contentId) ?: return@RafFramePump
+                        val entry = Scene3dContentRegistry.get(_contentId) ?: return@IntervalFramePump
                         if (_contentFromBridge) {
-                            _yawRad += dt * 0.6f
-                            entry.scene.nodes.forEachIndexed { index, node ->
-                                val base = index * 1.2f
-                                node.rotation = Vec3(0f, _yawRad + base, 0f)
-                            }
+                            _spinAnimator.tick(entry.scene, dt)
                         }
                         _engine?.setContent(entry.scene, entry.camera)
                     },
@@ -159,8 +190,10 @@ class KRScene3dSurfaceView : IKuiklyRenderViewExport {
                     }
                 }
                 syncPerfListener()
+                // ready 回调可能同步改 prop；先 ready 再 start，随后 watchdog 再 arm 一次
                 fireReady()
                 syncPlaying()
+                publishDiag("session-ready", "playing=$_playing attached=$_attached")
             },
             onError = { msg ->
                 _creating = false
@@ -186,8 +219,10 @@ class KRScene3dSurfaceView : IKuiklyRenderViewExport {
     private fun syncPlaying() {
         val engine = _engine ?: return
         if (_playing && _attached) {
+            publishDiag("pump-start", "playing=$_playing attached=$_attached")
             engine.start()
         } else {
+            publishDiag("pump-stop", "playing=$_playing attached=$_attached")
             engine.stop()
         }
     }
@@ -280,6 +315,11 @@ class KRScene3dSurfaceView : IKuiklyRenderViewExport {
             publishDiag("bridge-skip", "idEmpty=true")
             return
         }
+        if (_modelAsset.isNotEmpty()) {
+            applyBridgeMetaForModelAsset()
+            loadModelAssetIfNeeded()
+            return
+        }
         // 同堆：Compose 已 register，优先用同一 Scene 引用（Demo 侧 yaw 生效）
         val existing = Scene3dContentRegistry.get(_contentId)
         if (existing != null && !_contentFromBridge && _lastAppliedBridgeJson.isEmpty()) {
@@ -306,10 +346,272 @@ class KRScene3dSurfaceView : IKuiklyRenderViewExport {
         Scene3dContentRegistry.put(_contentId, decoded.first, decoded.second)
         _lastAppliedBridgeJson = _bridgeSceneJson
         _contentFromBridge = true
+        _spinAnimator.reset()
         publishDiag(
             "bridge-ok",
             "id=$_contentId nodes=${decoded.first.nodes.size} lights=${decoded.first.lights.size} jsonLen=${_bridgeSceneJson.length}",
         )
+        // 分堆解码后确保泵在跑（ready 回调曾出现 stop 后未再 start）
+        syncPlaying()
+    }
+
+    /** modelAsset 模式：只吸收 bridge 的 ambient/灯/相机，丢弃 AABB 节点。 */
+    private fun applyBridgeMetaForModelAsset() {
+        if (_bridgeSceneJson.isEmpty()) return
+        if (_bridgeSceneJson == _lastAppliedBridgeJson && _bridgeMeta != null) return
+        val decoded = Scene3dBridgeCodec.decode(_bridgeSceneJson)
+        if (decoded == null) {
+            fireError("BRIDGE_DECODE_FAILED", "bridgeSceneJson decode failed")
+            publishDiag("bridge-decode-fail", "len=${_bridgeSceneJson.length}")
+            return
+        }
+        val lightsOnly = Scene(ambient = decoded.first.ambient).also { s ->
+            decoded.first.directionalLights.forEach { s.addLight(it) }
+            decoded.first.pointLights.forEach { s.addLight(it) }
+        }
+        _bridgeMeta = lightsOnly to decoded.second
+        _lastAppliedBridgeJson = _bridgeSceneJson
+        // 已加载真模：同步 ambient/方向光/相机；点光由宿主 AABB 布光，勿被 Demo 近处默认点光盖掉
+        val existing = Scene3dContentRegistry.get(_contentId)
+        if (existing != null && _lastLoadedModelAsset.isNotEmpty()) {
+            val live = existing.scene
+            val cam = decoded.second
+            live.ambient = decoded.first.ambient
+            // environment 跟 Demo；勿强行抬亮（Holm 展厅靠方向光，不是高 ambient）
+            live.directionalLights.toList().forEach { live.removeLight(it) }
+            decoded.first.directionalLights.forEach { live.addLight(it) }
+            // 用相机距离粗估半径，持续保持点光跟模
+            val eye = cam.position
+            val tgt = cam.target
+            val dist = kotlin.math.sqrt(
+                (eye.x - tgt.x) * (eye.x - tgt.x) +
+                    (eye.y - tgt.y) * (eye.y - tgt.y) +
+                    (eye.z - tgt.z) * (eye.z - tgt.z),
+            )
+            val radius = (dist / 1.35f).coerceAtLeast(0.5f)
+            fitHostPointLights(live, tgt, radius)
+            Scene3dContentRegistry.put(_contentId, live, cam)
+            publishDiag(
+                "bridge-meta-sync",
+                "id=$_contentId far=${cam.far} pt=${live.pointLights.size} r=$radius",
+            )
+        } else {
+            publishDiag(
+                "bridge-meta-ok",
+                "id=$_contentId dir=${lightsOnly.directionalLights.size} pt=${lightsOnly.pointLights.size}",
+            )
+        }
+    }
+
+    private fun loadModelAssetIfNeeded() {
+        val asset = _modelAsset
+        if (_contentId.isEmpty() || asset.isEmpty()) return
+        if (asset == _lastLoadedModelAsset && Scene3dContentRegistry.get(_contentId) != null) return
+        // bridge JSON 随 spin/灯 每帧变都会进这里；同 asset 已在飞则勿 ++seq 取消。
+        if (asset == _loadingModelAsset) return
+        _loadingModelAsset = asset
+        val seq = ++_modelLoadSeq
+        val url = if (asset.startsWith("assets/")) asset else "assets/$asset"
+        publishDiag("model-load-start", "url=$url")
+        fun clearLoadingIfCurrent() {
+            if (seq == _modelLoadSeq && _loadingModelAsset == asset) {
+                _loadingModelAsset = ""
+            }
+        }
+        window.fetch(url).then { response ->
+            if (seq != _modelLoadSeq) return@then null
+            val res = response.unsafeCast<Response>()
+            if (!res.ok) {
+                clearLoadingIfCurrent()
+                fireError("MODEL_LOAD_FAILED", "fetch HTTP ${res.status}: $url")
+                publishDiag("model-load-fail", "http=${res.status} url=$url")
+                return@then null
+            }
+            res.arrayBuffer()
+        }.then { ab ->
+            if (ab == null || seq != _modelLoadSeq) return@then
+            val bytes = arrayBufferToByteArray(ab.unsafeCast<ArrayBuffer>())
+            waitKmpDracoReady().then {
+                if (seq != _modelLoadSeq) return@then
+                Scene3dH5GltfImages.withPreloadedDecoders(bytes).then {
+                    if (seq != _modelLoadSeq) return@then
+                    try {
+                        val meta = _bridgeMeta
+                        val scene = Scene(ambient = meta?.first?.ambient ?: 0.1f).also { s ->
+                            meta?.first?.directionalLights?.forEach { s.addLight(it) }
+                            meta?.first?.pointLights?.forEach { s.addLight(it) }
+                        }
+                        IrGltfLoader().loadInto(scene, bytes)
+                        val camera = meta?.second ?: PerspectiveCamera()
+                        // 大模（Tokyo）默认 far=100 会被裁光；宿主侧按 AABB 抬 far，不依赖 Demo bridge 时序
+                        frameHostCamera(scene, camera)
+                        Scene3dContentRegistry.put(_contentId, scene, camera)
+                        _lastLoadedModelAsset = asset
+                        _loadingModelAsset = ""
+                        _contentFromBridge = true
+                        _spinAnimator.reset()
+                        publishDiag(
+                            "model-load-ok",
+                            "url=$url nodes=${scene.nodes.size} bytes=${bytes.size} far=${camera.far}",
+                        )
+                        syncPlaying()
+                    } catch (t: Throwable) {
+                        clearLoadingIfCurrent()
+                        fireError("MODEL_LOAD_FAILED", t.message ?: "IrGltfLoader failed")
+                        publishDiag("model-load-fail", "err=${t.message}")
+                    } finally {
+                        Scene3dH5GltfImages.clearOverride()
+                    }
+                }.catch { err ->
+                    if (seq != _modelLoadSeq) return@catch
+                    clearLoadingIfCurrent()
+                    Scene3dH5GltfImages.clearOverride()
+                    fireError("MODEL_LOAD_FAILED", err.toString())
+                    publishDiag("model-load-fail", "err=$err")
+                }
+            }.catch { err ->
+                if (seq != _modelLoadSeq) return@catch
+                clearLoadingIfCurrent()
+                fireError("MODEL_LOAD_FAILED", err.toString())
+                publishDiag("model-load-fail", "err=$err")
+            }
+        }.catch { err ->
+            if (seq != _modelLoadSeq) return@catch
+            clearLoadingIfCurrent()
+            fireError("MODEL_LOAD_FAILED", err.toString())
+            publishDiag("model-load-fail", "err=$err")
+        }
+    }
+
+    /** Tokyo 等 Draco 网格：等 index.html 挂好 window.__kmpDraco。 */
+    private fun waitKmpDracoReady(): kotlin.js.Promise<Unit> {
+        return kotlin.js.Promise { resolve, reject ->
+            val started = kotlin.js.Date.now()
+            fun tick() {
+                val st = js(
+                    """
+                    (function() {
+                      var d = (typeof window !== 'undefined') ? window.__kmpDraco : null;
+                      if (!d) return 'missing';
+                      if (d.error) return 'failed';
+                      if (d.ready === true) return 'ready';
+                      return 'loading';
+                    })()
+                    """,
+                ) as String
+                when (st) {
+                    "ready" -> resolve(Unit)
+                    "failed" -> reject(
+                        IllegalStateException(
+                            js(
+                                """
+                                (function() {
+                                  var d = window.__kmpDraco;
+                                  return (d && d.error) ? String(d.error) : 'kmp-draco failed';
+                                })()
+                                """,
+                            ) as String,
+                        ),
+                    )
+                    "missing" -> {
+                        // 无 Draco 脚本时允许继续（非压缩 glb）；压缩模会在 IrGltfLoader 再报错
+                        if (kotlin.js.Date.now() - started > 8000) {
+                            resolve(Unit)
+                        } else {
+                            window.setTimeout({ tick() }, 50)
+                        }
+                    }
+                    else -> {
+                        if (kotlin.js.Date.now() - started > 8000) {
+                            reject(IllegalStateException("kmp-draco ready timeout"))
+                        } else {
+                            window.setTimeout({ tick() }, 50)
+                        }
+                    }
+                }
+            }
+            tick()
+        }
+    }
+
+    private fun arrayBufferToByteArray(ab: ArrayBuffer): ByteArray {
+        val u8 = Uint8Array(ab)
+        val len = u8.length
+        val out = ByteArray(len)
+        val dyn = u8.asDynamic()
+        for (i in 0 until len) {
+            out[i] = (dyn[i] as Number).toByte()
+        }
+        return out
+    }
+
+    /** 宿主真模 AABB → eye/target/near/far（对齐 Demo frameCameraToScene）。 */
+    private fun frameHostCamera(scene: Scene, camera: PerspectiveCamera) {
+        var minX = Float.POSITIVE_INFINITY
+        var minY = Float.POSITIVE_INFINITY
+        var minZ = Float.POSITIVE_INFINITY
+        var maxX = Float.NEGATIVE_INFINITY
+        var maxY = Float.NEGATIVE_INFINITY
+        var maxZ = Float.NEGATIVE_INFINITY
+        var any = false
+        scene.forEachRenderable { node, world ->
+            val mesh = node.mesh ?: return@forEachRenderable
+            val v = mesh.vertexInterleaved
+            val m = world.m
+            var i = 0
+            while (i + 2 < v.size) {
+                val px = v[i]
+                val py = v[i + 1]
+                val pz = v[i + 2]
+                val x = m[0] * px + m[4] * py + m[8] * pz + m[12]
+                val y = m[1] * px + m[5] * py + m[9] * pz + m[13]
+                val z = m[2] * px + m[6] * py + m[10] * pz + m[14]
+                any = true
+                if (x < minX) minX = x
+                if (y < minY) minY = y
+                if (z < minZ) minZ = z
+                if (x > maxX) maxX = x
+                if (y > maxY) maxY = y
+                if (z > maxZ) maxZ = z
+                i += Mesh.FLOATS_PER_VERTEX
+            }
+        }
+        if (!any) return
+        val cx = (minX + maxX) * 0.5f
+        val cy = (minY + maxY) * 0.5f
+        val cz = (minZ + maxZ) * 0.5f
+        val radius = max((maxX - minX) * 0.5f, max((maxY - minY) * 0.5f, (maxZ - minZ) * 0.5f))
+            .coerceAtLeast(0.5f)
+        val dist = (radius * 1.35f) / tan(camera.fovyRadians * 0.5f).coerceAtLeast(0.1f)
+        camera.target = Vec3(cx, cy, cz)
+        camera.position = Vec3(cx, cy + radius * 0.25f, cz + dist)
+        camera.near = max(0.05f, dist * 0.002f).coerceAtMost(radius * 0.05f)
+        camera.far = max(100f, dist + radius * 6f)
+        // 大模点光须跟 AABB；否则仍停在 Demo 默认近处坐标 → 等于没灯
+        fitHostPointLights(scene, Vec3(cx, cy, cz), radius)
+    }
+
+    private fun fitHostPointLights(scene: Scene, center: Vec3, radius: Float) {
+        val r = radius.coerceAtLeast(1f)
+        val span = r * 1.6f
+        val range = r * 5f
+            val presets = listOf(
+            Triple(Vec3(span, r * 0.9f, span), Vec3(1f, 0.82f, 0.55f), 0.8f),
+            Triple(Vec3(-span * 0.9f, r * 0.55f, -span * 0.7f), Vec3(0.45f, 0.65f, 1f), 0.45f),
+        )
+        val existing = scene.pointLights.toList()
+        existing.forEach { scene.removeLight(it) }
+        presets.forEachIndexed { i, (offset, color, intensity) ->
+            val src = existing.getOrNull(i)
+            scene.addLight(
+                PointLight(
+                    position = Vec3(center.x + offset.x, center.y + offset.y, center.z + offset.z),
+                    color = src?.color ?: color,
+                    intensity = (src?.intensity ?: intensity).coerceAtLeast(intensity),
+                    range = range,
+                ),
+            )
+        }
     }
 
     private fun publishDiag(stage: String, detail: String) {
@@ -335,14 +637,23 @@ class KRScene3dSurfaceView : IKuiklyRenderViewExport {
     }
 
     private fun firePerf(sample: FramePerfSample) {
-        _onPerf?.invoke(
-            mapOf(
-                "fps" to sample.fps.toDouble(),
-                "frameMs" to sample.frameMs.toDouble(),
-                "drawCalls" to sample.drawCalls,
-                "triangleApprox" to sample.triangleApprox,
-            ),
-        )
+        runCatching {
+            _onPerf?.invoke(
+                mapOf(
+                    "fps" to sample.fps.toDouble(),
+                    "frameMs" to sample.frameMs.toDouble(),
+                    "drawCalls" to sample.drawCalls,
+                    "triangleApprox" to sample.triangleApprox,
+                ),
+            )
+        }
+    }
+
+    private fun propAsFloat(propValue: Any, default: Float): Float {
+        return when (propValue) {
+            is Number -> propValue.toFloat()
+            else -> propValue.toString().toFloatOrNull() ?: default
+        }
     }
 
     companion object {
@@ -353,49 +664,59 @@ class KRScene3dSurfaceView : IKuiklyRenderViewExport {
 }
 
 /**
- * RAF 作 FramePump：只负责 vsync；渲染仍由 Engine 回调完成。
+ * setInterval 作 FramePump：H5 上 RAF 链曾被 stop 后无法重 arm；interval 抛错也不断链。
  */
-private class RafFramePump(
+private class IntervalFramePump(
     private val isActive: () -> Boolean,
     private val beforeFrame: (dtSecs: Float) -> Unit,
+    private val intervalMs: Int = 16,
 ) : FramePump {
     private var _onFrame: ((Float) -> Unit)? = null
-    private var _rafId: Int = 0
+    private var _timerId: Int = 0
     private var _lastTs: Double = 0.0
+    private var _tickCount: Int = 0
 
     override fun start(onFrame: (dtSecs: Float) -> Unit) {
         _onFrame = onFrame
+        if (_timerId != 0) return
         _lastTs = 0.0
-        schedule()
+        _timerId = window.setInterval({
+            val frame = _onFrame ?: return@setInterval
+            if (!isActive()) return@setInterval
+            val now = kotlin.js.Date.now()
+            val dt = if (_lastTs == 0.0) {
+                intervalMs / 1000f
+            } else {
+                ((now - _lastTs) / 1000.0).toFloat().coerceIn(0f, 0.1f)
+            }
+            _lastTs = now
+            try {
+                beforeFrame(dt)
+                frame(dt)
+            } catch (t: dynamic) {
+                println("IntervalFramePump: $t")
+            }
+            _tickCount += 1
+            if (_tickCount == 1 || _tickCount % 60 == 0) {
+                js(
+                    """
+                    (function(n) {
+                      window.__scene3dDiag = window.__scene3dDiag || [];
+                      window.__scene3dDiag.push({ t: Date.now(), stage: 'pump-tick', detail: 'n=' + n });
+                      if (window.__scene3dDiag.length > 40) window.__scene3dDiag.shift();
+                    })
+                    """,
+                ).unsafeCast<(Int) -> Unit>()(_tickCount)
+            }
+        }, intervalMs)
     }
 
     override fun stop() {
-        if (_rafId != 0) {
-            window.cancelAnimationFrame(_rafId)
-            _rafId = 0
+        if (_timerId != 0) {
+            window.clearInterval(_timerId)
+            _timerId = 0
         }
         _onFrame = null
         _lastTs = 0.0
-    }
-
-    private fun schedule() {
-        if (_onFrame == null || _rafId != 0) return
-        _rafId = window.requestAnimationFrame { ts ->
-            _rafId = 0
-            if (_onFrame == null) return@requestAnimationFrame
-            if (!isActive()) {
-                // 暂停：不再 schedule
-                return@requestAnimationFrame
-            }
-            val dt = if (_lastTs == 0.0) {
-                1f / 60f
-            } else {
-                ((ts - _lastTs) / 1000.0).toFloat().coerceIn(0f, 0.1f)
-            }
-            _lastTs = ts
-            beforeFrame(dt)
-            _onFrame?.invoke(dt)
-            schedule()
-        }
     }
 }

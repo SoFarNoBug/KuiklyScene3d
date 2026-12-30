@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased / 0.3.0 — 2026-12-29
+## Unreleased / 0.4.0 — 2026-12-29
+
+对齐引擎 ADR 0006 Content-Complete；依赖 `kmp-scene-3d:0.4.0`。
+
+- [CHANGE] Core / Demo 版本 **0.4.0**；`settings` 置换 `kmp-gltf` / `kmp-scene-3d-gltf` / `kmp-draco`
+- [ADD] Demo 经 `IrGltfLoader` + `GltfMinimalGlb` 加载真 GLB；加 `PointLight`
+- [ADD] H5 `Scene3dH5GltfImages`（JPEG 预解码≤2048）+ `npm run h5-smoke`（Tokyo `minLuma≥35`）
+- [FIX] Review `tokyo-h5-parity`：Blob/ByteArray 批量视图；Models 展厅抬光
+- [NOTE] 真机四端冒烟待勾（`docs/device-check-list.md`）；Tokyo 可执行档 `docs/reviews/device-check-list/tokyo-h5-parity.md`
+
+## 0.3.0 — 2026-12-29
 
 对齐引擎 ADR 0005 FramePerf；依赖 `kmp-scene-3d:0.3.0`。
 

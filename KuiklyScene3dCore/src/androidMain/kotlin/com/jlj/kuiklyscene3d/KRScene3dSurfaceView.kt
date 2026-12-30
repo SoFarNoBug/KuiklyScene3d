@@ -231,20 +231,24 @@ private class ChoreographerFramePump(
 
     private val _callback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
-            if (_onFrame == null) return
-            if (!isActive()) {
-                // 暂停：不再 schedule，等 start() 再拉起
-                return
+            val frame = _onFrame ?: return
+            // 暂停只跳帧，继续挂下一拍，避免 Engine._running 卡死无法重 arm。
+            if (isActive()) {
+                val dt = if (_lastFrameNs == 0L) {
+                    1f / 60f
+                } else {
+                    ((frameTimeNanos - _lastFrameNs).coerceAtLeast(0L) / 1_000_000_000f)
+                        .coerceIn(0f, 0.1f)
+                }
+                _lastFrameNs = frameTimeNanos
+                try {
+                    beforeFrame()
+                    frame(dt)
+                } catch (_: Throwable) {
+                    // 单帧失败不杀泵
+                }
             }
-            val dt = if (_lastFrameNs == 0L) {
-                1f / 60f
-            } else {
-                ((frameTimeNanos - _lastFrameNs).coerceAtLeast(0L) / 1_000_000_000f).coerceIn(0f, 0.1f)
-            }
-            _lastFrameNs = frameTimeNanos
-            beforeFrame()
-            _onFrame?.invoke(dt)
-            schedule()
+            if (_onFrame != null) schedule()
         }
     }
 

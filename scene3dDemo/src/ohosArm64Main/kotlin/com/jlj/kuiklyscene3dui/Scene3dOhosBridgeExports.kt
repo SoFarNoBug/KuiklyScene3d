@@ -72,6 +72,14 @@ fun scene3dOhosBridgeSetPerfEnabled(handle: Long, enabled: Int) {
     Scene3dWgpuOhosBridge.setPerfEnabled(handle, enabled != 0)
 }
 
+@CName("scene3d_demo_set_resfile_dir")
+fun scene3dDemoSetResfileDir(dir: CPointer<ByteVar>?) {
+    val path = dir?.toKString().orEmpty()
+    if (path.isNotEmpty()) {
+        DemoOhosAssets.init(path)
+    }
+}
+
 /**
  * @return 1 if a pending sample was written to the out pointers.
  */

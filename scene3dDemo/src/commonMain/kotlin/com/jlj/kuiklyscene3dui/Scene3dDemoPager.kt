@@ -6,19 +6,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.jlj.kmp.scene3d.CuboidGeometry
+import com.jlj.kmp.gltf.GltfMinimalGlb
 import com.jlj.kmp.scene3d.DirectionalLight
-import com.jlj.kmp.scene3d.Engine
-import com.jlj.kmp.scene3d.Node
 import com.jlj.kmp.scene3d.PerspectiveCamera
-import com.jlj.kmp.scene3d.PhysicallyBasedMaterial
+import com.jlj.kmp.scene3d.PointLight
+import com.jlj.kmp.scene3d.Scene
 import com.jlj.kmp.scene3d.Vec3
+import com.jlj.kmp.scene3d.gltf.IrGltfLoader
 import com.jlj.kuiklyscene3d.Scene3dSurface
+import com.jlj.kuiklyscene3d.SceneSpinYAnimator
 import com.jlj.kuiklyscene3dui.base.BasePager
 import com.tencent.kuikly.compose.foundation.background
 import com.tencent.kuikly.compose.foundation.clickable
 import com.tencent.kuikly.compose.foundation.layout.Box
 import com.tencent.kuikly.compose.foundation.layout.Column
+import com.tencent.kuikly.compose.foundation.layout.Row
 import com.tencent.kuikly.compose.foundation.layout.fillMaxSize
 import com.tencent.kuikly.compose.foundation.layout.padding
 import com.tencent.kuikly.compose.foundation.shape.RoundedCornerShape
@@ -37,58 +39,32 @@ import com.tencent.kuikly.core.pager.Pager
 import kotlinx.coroutines.delay
 
 /**
- * Dogfood: multi-cuboid PBR scene via library [Scene3dSurface] + FramePerf HUD.
+ * @CreateDate: 2026/12/29
+ * @Author: sofarnobug
+ * @Description: 狗粮主页：IrGltfLoader 真 GLB + 点光 + FramePerf HUD（0.4）。
  */
 @Page("home", supportInLocal = true)
 internal class Scene3dDemoPager : BasePager() {
-    private val engine = Engine()
-    private val scene = engine.createScene(ambient = 0.12f).apply {
+    private val scene = Scene(ambient = 0.1f).apply {
         addLight(
             DirectionalLight(
-                direction = Vec3(-0.4f, -1f, -0.3f),
-                color = Vec3(1f, 0.95f, 0.9f),
-                intensity = 1.2f,
+                direction = Vec3(-0.35f, -1f, -0.25f).normalized(),
+                color = Vec3(1f, 0.97f, 0.92f),
+                intensity = 1.4f,
             ),
         )
-        addNode(
-            Node(
-                name = "metal",
-                position = Vec3(-1.2f, 0f, 0f),
-                mesh = CuboidGeometry.create(0.9f, 0.9f, 0.9f),
-                material = PhysicallyBasedMaterial(
-                    baseColorFactor = floatArrayOf(0.85f, 0.75f, 0.55f, 1f),
-                    metallic = 0.9f,
-                    roughness = 0.25f,
-                ),
+        addLight(
+            PointLight(
+                position = Vec3(1.6f, 1.2f, 1.4f),
+                color = Vec3(1f, 0.75f, 0.45f),
+                intensity = 2.5f,
+                range = 8f,
             ),
         )
-        addNode(
-            Node(
-                name = "plastic",
-                position = Vec3(0.2f, 0.2f, -0.6f),
-                mesh = CuboidGeometry.create(0.7f, 1.1f, 0.7f),
-                material = PhysicallyBasedMaterial(
-                    baseColorFactor = floatArrayOf(0.2f, 0.55f, 0.95f, 1f),
-                    metallic = 0.05f,
-                    roughness = 0.45f,
-                ),
-            ),
-        )
-        addNode(
-            Node(
-                name = "matte",
-                position = Vec3(1.3f, -0.15f, 0.4f),
-                mesh = CuboidGeometry.create(0.8f, 0.6f, 0.8f),
-                material = PhysicallyBasedMaterial(
-                    baseColorFactor = floatArrayOf(0.75f, 0.25f, 0.3f, 1f),
-                    metallic = 0.0f,
-                    roughness = 0.85f,
-                ),
-            ),
-        )
+        IrGltfLoader().loadInto(this, GltfMinimalGlb.buildHeroCubeGlb())
     }
     private val camera = PerspectiveCamera(
-        position = Vec3(0f, 1.4f, 4.2f),
+        position = Vec3(0f, 1.4f, 3.6f),
         target = Vec3(0f, 0f, 0f),
     )
 
@@ -104,23 +80,24 @@ internal class Scene3dDemoPager : BasePager() {
 
 @Composable
 private fun Scene3dDemoScreen(
-    scene: com.jlj.kmp.scene3d.Scene,
+    scene: Scene,
     camera: PerspectiveCamera,
 ) {
     val localPager = LocalActivity.current.getPager() as Pager
     var perfText by remember { mutableStateOf("fps=— frameMs=— draws=— tris=—") }
 
-    // 同堆：直接改 Scene（勿用 Compose state，避免每帧重编码 bridgeJson）
-    // H5 分堆：View 内见 bridge 拷贝上的本地 yaw（KRScene3dSurfaceView.js）
+    val spin = remember {
+        SceneSpinYAnimator(
+            phasePerIndex = SceneSpinYAnimator.DEFAULT_PHASE,
+            speedRadPerSec = SceneSpinYAnimator.DEFAULT_SPEED,
+        )
+    }
     LaunchedEffect(scene) {
-        var yawRad = 0f
+        // 同堆端：common tick 写 Scene；H5 宿主另跑同一 Animator（分堆镜像）。
+        spin.reset()
         while (true) {
             delay(16)
-            yawRad += 0.016f * 0.6f
-            scene.nodes.forEachIndexed { index, node ->
-                val base = index * 1.2f
-                node.rotation = Vec3(0f, yawRad + base, 0f)
-            }
+            spin.tick(scene, 0.016f)
         }
     }
     Box(modifier = Modifier.fillMaxSize()) {
@@ -148,19 +125,46 @@ private fun Scene3dDemoScreen(
                     .background(Color(0x99000000), RoundedCornerShape(8.dp))
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             )
-            Text(
-                text = "Perf 压测页 →",
-                fontSize = 14.sp,
-                color = Color.White,
-                modifier = Modifier
-                    .padding(top = 8.dp)
-                    .background(Color(0xFF2563EB), RoundedCornerShape(8.dp))
-                    .clickable {
-                        localPager.acquireModule<RouterModule>(RouterModule.MODULE_NAME)
-                            .openPage("perf", JSONObject())
-                    }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-            )
+            Row(modifier = Modifier.padding(top = 8.dp)) {
+                Text(
+                    text = "Models",
+                    fontSize = 14.sp,
+                    color = Color.White,
+                    modifier = Modifier
+                        .padding(end = 8.dp)
+                        .background(Color(0xFF0F766E), RoundedCornerShape(8.dp))
+                        .clickable {
+                            localPager.acquireModule<RouterModule>(RouterModule.MODULE_NAME)
+                                .openPage("models", JSONObject())
+                        }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+                Text(
+                    text = "Lights",
+                    fontSize = 14.sp,
+                    color = Color.White,
+                    modifier = Modifier
+                        .padding(end = 8.dp)
+                        .background(Color(0xFF7C3AED), RoundedCornerShape(8.dp))
+                        .clickable {
+                            localPager.acquireModule<RouterModule>(RouterModule.MODULE_NAME)
+                                .openPage("lights", JSONObject())
+                        }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+                Text(
+                    text = "Perf",
+                    fontSize = 14.sp,
+                    color = Color.White,
+                    modifier = Modifier
+                        .background(Color(0xFF2563EB), RoundedCornerShape(8.dp))
+                        .clickable {
+                            localPager.acquireModule<RouterModule>(RouterModule.MODULE_NAME)
+                                .openPage("perf", JSONObject())
+                        }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            }
         }
     }
 }
