@@ -1,7 +1,6 @@
 package com.jlj.kuiklyscene3dui
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -14,9 +13,9 @@ import com.jlj.kmp.scene3d.PerspectiveCamera
 import com.jlj.kmp.scene3d.PhysicallyBasedMaterial
 import com.jlj.kmp.scene3d.PointLight
 import com.jlj.kmp.scene3d.Scene
+import com.jlj.kmp.scene3d.SpotLight
 import com.jlj.kmp.scene3d.Vec3
 import com.jlj.kuiklyscene3d.Scene3dSurface
-import com.jlj.kuiklyscene3d.SceneSpinYAnimator
 import com.jlj.kuiklyscene3dui.base.BasePager
 import com.tencent.kuikly.compose.foundation.background
 import com.tencent.kuikly.compose.foundation.clickable
@@ -38,28 +37,20 @@ import com.tencent.kuikly.core.annotations.Page
 import com.tencent.kuikly.core.module.RouterModule
 import com.tencent.kuikly.core.nvi.serialization.json.JSONObject
 import com.tencent.kuikly.core.pager.Pager
-import kotlinx.coroutines.delay
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
- * 多点光狗粮：程序化立方体 + 可增减点光（≤8 总灯槽）。
+ * 灯光/阴影狗粮：固定机位 + 地面；Dir CSM / Spot 2D / Point cube 互斥切换；可关影对照。
  */
 @Page("lights", supportInLocal = true)
 internal class Scene3dLightsPager : BasePager() {
-    private val scene = Scene(ambient = 0.06f, maxLights = 8).apply {
-        addLight(
-            DirectionalLight(
-                direction = Vec3(-0.2f, -1f, -0.15f).normalized(),
-                color = Vec3(1f, 0.98f, 0.95f),
-                intensity = 0.55f,
-            ),
-        )
-        addLightCubes(this)
+    private val scene = Scene(ambient = 0.18f, maxLights = 8).apply {
+        environment.intensity = 0.7f
+        addShadowGroundAndProp(this)
     }
+    // 竖屏中心裁剪：略俯视、拉近，让地面+柱落在 canvas 中部（smoke luma）。
     private val camera = PerspectiveCamera(
-        position = Vec3(0f, 2.4f, 6.5f),
-        target = Vec3(0f, 0.3f, 0f),
+        position = Vec3(2.4f, 2.1f, 3.4f),
+        target = Vec3(0f, 0.5f, 0f),
     )
 
     override fun willInit() {
@@ -72,45 +63,39 @@ internal class Scene3dLightsPager : BasePager() {
     }
 }
 
+private enum class ShadowMode(val label: String) {
+    Dir("Dir CSM"),
+    Spot("Spot"),
+    Point("Point"),
+}
+
 @Composable
 private fun Scene3dLightsScreen(
     scene: Scene,
     camera: PerspectiveCamera,
 ) {
     val localPager = LocalActivity.current.getPager() as Pager
-    var pointCount by remember {
-        applyPointLights(scene, 4)
-        mutableStateOf(4)
+    var mode by remember {
+        applyShadowMode(scene, ShadowMode.Dir)
+        mutableStateOf(ShadowMode.Dir)
     }
-    var perfText by remember { mutableStateOf("fps=— frameMs=— draws=— tris=—") }
-    val spin = remember {
-        SceneSpinYAnimator(
-            phasePerIndex = 0.35f,
-            speedRadPerSec = 0.45f,
-        )
-    }
+    var shadowsOn by remember { mutableStateOf(true) }
+    var perfText by remember { mutableStateOf("fps=— frameMs=— gpuMs=— draws=— tris=—") }
 
-    LaunchedEffect(scene, pointCount) {
-        spin.reset()
-        while (true) {
-            delay(16)
-            spin.tick(scene, 0.016f)
-        }
+    fun refreshLights() {
+        applyShadowMode(scene, mode, shadowsOn)
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        key(pointCount) {
+        key(mode, shadowsOn) {
             Scene3dSurface(
                 scene = scene,
                 camera = camera,
                 modifier = Modifier.fillMaxSize(),
                 playing = true,
-                spinPhasePerIndex = 0.35f,
-                spinSpeed = 0.45f,
+                spinSpeed = 0f,
                 onPerf = { sample ->
-                    val ms = ((sample.frameMs * 10f).toInt() / 10f)
-                    perfText =
-                        "fps=${sample.fps.toInt()} frameMs=${ms} draws=${sample.drawCalls} tris=${sample.triangleApprox}"
+                    perfText = formatPerfHud(sample)
                 },
             )
         }
@@ -120,52 +105,39 @@ private fun Scene3dLightsScreen(
                 .padding(12.dp),
         ) {
             Text(
-                text = "Lights · points=$pointCount (dir=1)\n$perfText",
-                fontSize = 13.sp,
+                text = "Lights · ${mode.label} shadows=${if (shadowsOn) "ON" else "OFF"}\n" +
+                    "$perfText\n期望: ON 时地面有接触影；OFF 干净",
+                fontSize = 12.sp,
                 color = Color.White,
                 modifier = Modifier
                     .background(Color(0x99000000), RoundedCornerShape(8.dp))
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             )
             Row(modifier = Modifier.padding(top = 8.dp)) {
-                Text(
-                    text = "− Point",
-                    fontSize = 13.sp,
-                    color = Color.White,
-                    modifier = Modifier
-                        .padding(end = 8.dp)
-                        .background(Color(0xFF374151), RoundedCornerShape(8.dp))
-                        .clickable {
-                            val next = (pointCount - 1).coerceAtLeast(1)
-                            if (next != pointCount) {
-                                applyPointLights(scene, next)
-                                pointCount = next
-                            }
-                        }
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                )
-                Text(
-                    text = "+ Point",
-                    fontSize = 13.sp,
-                    color = Color.White,
-                    modifier = Modifier
-                        .padding(end = 8.dp)
-                        .background(Color(0xFF2563EB), RoundedCornerShape(8.dp))
-                        .clickable {
-                            // dir(1) + points ≤ 8
-                            val next = (pointCount + 1).coerceAtMost(7)
-                            if (next != pointCount) {
-                                applyPointLights(scene, next)
-                                pointCount = next
-                            }
-                        }
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                )
+                ShadowMode.entries.forEach { option ->
+                    ModeChip(option.label, selected = option == mode) {
+                        mode = option
+                        refreshLights()
+                    }
+                }
+            }
+            Row(modifier = Modifier.padding(top = 8.dp)) {
+                ModeChip(
+                    if (shadowsOn) "Shadows ON" else "Shadows OFF",
+                    selected = shadowsOn,
+                ) {
+                    shadowsOn = !shadowsOn
+                    refreshLights()
+                }
             }
             Row(modifier = Modifier.padding(top = 8.dp)) {
                 NavChip("← Home") {
                     localPager.acquireModule<RouterModule>(RouterModule.MODULE_NAME)
                         .openPage("home", JSONObject())
+                }
+                NavChip("IBL") {
+                    localPager.acquireModule<RouterModule>(RouterModule.MODULE_NAME)
+                        .openPage("ibl", JSONObject())
                 }
                 NavChip("Models") {
                     localPager.acquireModule<RouterModule>(RouterModule.MODULE_NAME)
@@ -180,53 +152,124 @@ private fun Scene3dLightsScreen(
     }
 }
 
-private fun addLightCubes(scene: Scene) {
-    val mesh = CuboidGeometry.create(0.85f, 0.85f, 0.85f)
-    val placements = listOf(
-        Vec3(-1.4f, 0f, 0f) to floatArrayOf(0.85f, 0.35f, 0.3f, 1f),
-        Vec3(0f, 0f, 0f) to floatArrayOf(0.9f, 0.9f, 0.88f, 1f),
-        Vec3(1.4f, 0f, 0f) to floatArrayOf(0.3f, 0.55f, 0.9f, 1f),
-        Vec3(0f, 0f, -1.4f) to floatArrayOf(0.35f, 0.8f, 0.45f, 1f),
-        Vec3(0f, 1.2f, 0.6f) to floatArrayOf(0.95f, 0.75f, 0.25f, 1f),
+@Composable
+private fun ModeChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Text(
+        text = label,
+        fontSize = 13.sp,
+        color = Color.White,
+        modifier = Modifier
+            .padding(end = 8.dp)
+            .background(
+                if (selected) Color(0xFF2563EB) else Color(0xFF374151),
+                RoundedCornerShape(8.dp),
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
     )
-    placements.forEachIndexed { i, (pos, color) ->
-        scene.addNode(
-            Node(
-                name = "lc$i",
-                position = pos,
-                mesh = mesh,
-                material = PhysicallyBasedMaterial(
-                    baseColorFactor = color,
-                    metallic = if (i % 2 == 0) 0.15f else 0.65f,
-                    roughness = if (i % 2 == 0) 0.45f else 0.2f,
-                ),
-            ),
-        )
-    }
 }
 
-private fun applyPointLights(scene: Scene, count: Int) {
-    scene.pointLights.toList().forEach { scene.removeLight(it) }
-    val n = count.coerceIn(1, 7)
-    for (i in 0 until n) {
-        val t = i / n.toFloat()
-        val ang = t * 6.2831855f
-        val radius = 2.4f + 0.35f * sin(ang * 2f).toFloat()
-        scene.addLight(
-            PointLight(
-                position = Vec3(
-                    cos(ang).toFloat() * radius,
-                    1.1f + 0.6f * sin(ang * 1.5f).toFloat(),
-                    sin(ang).toFloat() * radius,
-                ),
-                color = Vec3(
-                    0.55f + 0.45f * cos(ang).toFloat(),
-                    0.45f + 0.4f * sin(ang * 1.3f).toFloat(),
-                    0.5f + 0.5f * cos(ang * 0.7f).toFloat(),
-                ),
-                intensity = 2.2f + i * 0.15f,
-                range = 9f,
+private fun addShadowGroundAndProp(scene: Scene) {
+    val groundMesh = CuboidGeometry.create(8f, 0.08f, 8f)
+    scene.addNode(
+        Node(
+            name = "ground",
+            position = Vec3(0f, -0.04f, 0f),
+            mesh = groundMesh,
+            material = PhysicallyBasedMaterial(
+                baseColorFactor = floatArrayOf(0.58f, 0.60f, 0.64f, 1f),
+                metallic = 0f,
+                roughness = 0.92f,
             ),
-        )
+        ),
+    )
+    val prop = CuboidGeometry.create(0.9f, 1.2f, 0.9f)
+    scene.addNode(
+        Node(
+            name = "prop",
+            position = Vec3(0f, 0.6f, 0f),
+            mesh = prop,
+            material = PhysicallyBasedMaterial(
+                baseColorFactor = floatArrayOf(0.92f, 0.55f, 0.28f, 1f),
+                metallic = 0.05f,
+                roughness = 0.4f,
+            ),
+        ),
+    )
+}
+
+private fun clearAllLights(scene: Scene) {
+    scene.directionalLights.toList().forEach { scene.removeLight(it) }
+    scene.pointLights.toList().forEach { scene.removeLight(it) }
+    scene.spotLights.toList().forEach { scene.removeLight(it) }
+}
+
+private fun applyShadowMode(scene: Scene, mode: ShadowMode, shadowsOn: Boolean = true) {
+    clearAllLights(scene)
+    val ss = scene.shadowSettings
+    ss.enabled = shadowsOn
+    ss.directionalEnabled = mode == ShadowMode.Dir
+    ss.spotEnabled = mode == ShadowMode.Spot
+    ss.pointEnabled = mode == ShadowMode.Point
+    when (mode) {
+        ShadowMode.Dir -> {
+            scene.addLight(
+                DirectionalLight(
+                    direction = Vec3(-0.35f, -1f, -0.25f).normalized(),
+                    color = Vec3(1f, 0.98f, 0.95f),
+                    intensity = 1.55f,
+                    castShadows = true,
+                ),
+            )
+            // 弱补光，不投影
+            scene.addLight(
+                PointLight(
+                    position = Vec3(2.5f, 2f, 2f),
+                    color = Vec3(0.5f, 0.6f, 0.9f),
+                    intensity = 0.55f,
+                    range = 12f,
+                    castShadows = false,
+                ),
+            )
+        }
+        ShadowMode.Spot -> {
+            scene.addLight(
+                DirectionalLight(
+                    direction = Vec3(0.2f, -1f, 0.1f).normalized(),
+                    color = Vec3(0.4f, 0.45f, 0.55f),
+                    intensity = 0.2f,
+                    castShadows = false,
+                ),
+            )
+            scene.addLight(
+                SpotLight(
+                    position = Vec3(1.8f, 4.2f, 1.6f),
+                    direction = Vec3(-0.35f, -1f, -0.3f).normalized(),
+                    color = Vec3(1f, 0.95f, 0.85f),
+                    intensity = 18f,
+                    range = 14f,
+                    castShadows = true,
+                ),
+            )
+        }
+        ShadowMode.Point -> {
+            scene.addLight(
+                DirectionalLight(
+                    direction = Vec3(0.1f, -1f, 0.05f).normalized(),
+                    color = Vec3(0.35f, 0.4f, 0.5f),
+                    intensity = 0.15f,
+                    castShadows = false,
+                ),
+            )
+            scene.addLight(
+                PointLight(
+                    position = Vec3(0.6f, 2.8f, 0.8f),
+                    color = Vec3(1f, 0.9f, 0.75f),
+                    intensity = 12f,
+                    range = 10f,
+                    castShadows = true,
+                ),
+            )
+        }
     }
 }

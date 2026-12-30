@@ -1,54 +1,66 @@
 # KuiklyScene3d
 
-**kmp-scene-3d 在 Kuikly 平台上的 UI 层实现**（可发布库）：用 Kuikly DSL / Compose DSL 把引擎接到四端 View。
+**kmp-scene-3d 在 Kuikly 平台上的 UI 层实现**（可发布库）：用 Kuikly DSL / Compose DSL 把引擎接到四端 View，并提供完整查看器宿主能力（手势 · 拾取 · 一等加载）。
 引擎还可有其它 UI 层（各端原生、Compose Multiplatform 等）；本仓只负责 Kuikly 这一条。
 
 **产品名：** `kuikly_scene_3d`  
-**Maven：** `io.github.sofarnobug:kuikly-scene-3d`  
-**版本：** `0.1.x` 历史；**`0.2`** [ADR 0002](docs/adr/0002-kuikly-ui-layer-zero-wgpu-0.2.md)；**`0.3`** `onPerf`（引擎 ADR 0005）；**`0.4`** 同波引擎 Content-Complete（真 glb / 贴图法线 / 点光；引擎 [ADR 0006](../../kmp-scene-3d/docs/adr/0006-content-complete-0.4.md)）。版本板：引擎 [roadmap](../../kmp-scene-3d/docs/roadmap.md)。
+**Maven：** `io.github.sofarnobug:kuikly-scene-3d`（**单包**；0.5 起依赖引擎合并后的 `kmp-scene-3d-gltf` 以提供加载 API）  
+**版本：** `0.1`–`0.3` 历史；**`0.4`** 同波引擎 Content-Complete（引擎 [ADR 0006](../../kmp-scene-3d/docs/adr/0006-content-complete-0.4.md)）；**目标 tip `0.5`** 完整查看器（本仓 [ADR 0003](docs/adr/0003-complete-viewer-ui-0.5.md) · 引擎 [ADR 0007](../../kmp-scene-3d/docs/adr/0007-complete-rendering-engine-0.5.md)）。版本板：引擎 [roadmap](../../kmp-scene-3d/docs/roadmap.md)。
 
 ## Language
 
 **KuiklyScene3d / kuikly-scene-3d**：
-    `kmp-scene-3d` 的 **Kuikly UI 层**：Compose `Scene3dSurface` + 四端 `KRScene3dSurface`；**一个 Surface 对应一个 Engine**（随 View 创建/销毁）；建面交给 `EngineSurfaces`；用平台 vsync **覆盖**默认 FramePump；业务经本层挂 Scene/Camera。
-_Avoid_：UI 框架（那是 Kuikly 本体）；第二套引擎；在 Demo 另起私有 View 名；自称唯一 UI 宿主；进程单例 Engine
+`kmp-scene-3d` 的 **Kuikly UI 层**：Compose `Scene3dSurface` + 四端 `KRScene3dSurface`；**一个 Surface 对应一个 Engine**；建面交给 `EngineSurfaces`；覆盖 FramePump；**0.5** 起含内置手势、`onPick`、一等 `loadGltf`。
+_Avoid_：UI 框架本体；第二套引擎；Demo 私有 View 名；唯一合法宿主自称；再拆 `kuikly-scene-3d-gltf` 包
 
 **UI 层（相对引擎）**：
-    引擎之上的宿主壳：OS 窗口/View、可选覆盖 FramePump、把 OS 面交给引擎。Kuikly / 原生 / CMP 等可多实现并存。
-_Avoid_：把 UI 层写成引擎的一部分；把 KuiklyScene3d 当成唯一合法宿主；绕过 Engine 自建唯一泵模型却当官方契约
+引擎之上的宿主壳：OS 窗口/View、FramePump、手势接线、加载编排。
+_Avoid_：把 UI 层写成引擎一部分；绕过 Engine 自建唯一泵模型当官方契约
 
 **Scene3dSurface**：
-    Compose/Declarative 公开入口；Attr=`contentId` + `playing`；**0.3** 起事件含 `onReady` / `onError` / **`onPerf`**。
-_Avoid_：业务手写 acquire/present；在 Compose 里每帧刷新 HUD（`onPerf` 约 1Hz）
+Compose/Declarative 公开入口；Attr 含 `contentId` / `playing` 等；事件含 `onReady` / `onError` / `onPerf`；**0.5** 起 **`onPick`** 与可开关查看器手势。
+_Avoid_：业务手写 acquire/present；每帧 Compose 刷 HUD；把 H5 `bridgeSceneJson` 当业务主 API
+
+**loadGltf**（或同级命名）：
+UI 层一等异步加载入口（uri/资产 → Scene）；四端同一套进度/成功/失败；内部走 `kmp-scene-3d-gltf`。
+_Avoid_：H5 一套、原生一套；业务永久手写 `IrGltfLoader` 当唯一路径
+
+**查看器手势**：
+单指轨道旋转、双指捏合缩放、双指平移；默认开、可关；与核内 Orbit/Turntable 打通；与短触拾取有优先级。
+_Avoid_：只有自动 Y 自旋冒充可交互查看器；强制业务自接原始触点
+
+**onPick**：
+UI 层对引擎射线拾取结果的事件透传。
+_Avoid_：无拾取却声称完整查看器
 
 **onPerf**：
-    UI 层对引擎 `FramePerfSample` 的透传事件（约 1s）；挂回调时才让引擎 `perfListener` 记账。字段语义以引擎 ADR 0005 为准。
-_Avoid_：本仓自算第二套 FPS；把 `frameMs` 当成 GPU 时间；未挂回调仍强制统计
+透传引擎 `FramePerfSample`（约 1s）；挂回调才记账。**0.5** 字段含引擎侧 `gpuMs` 等时原样透传。
+_Avoid_：本仓自算第二套 FPS；把 `frameMs` 当 GPU 时间
 
 **KRScene3dSurface**：
-    原生 View 名（四端注册同一字符串）。
-_Avoid_：KRWgpuSurface（已废弃命名）
+原生 View 名（四端同一字符串）。
+_Avoid_：KRWgpuSurface
 
 **Scene3dContentRegistry**：
-    common 侧 Scene/Camera → contentId，供原生 View 取回。
-_Avoid_：把 Scene 序列化进 Attr JSON（H5 分堆另用 `bridgeSceneJson`）
+common 侧 Scene/Camera → contentId。
+_Avoid_：把 Scene 序列化进 Attr 当同堆主路径
 
 **kmp-scene-3d**：
-    跨平台引擎核（Scene 图 / PBR Renderer）；与具体 UI 框架无关。
-_Avoid_：在本仓重实现 Mesh/PBR
+跨平台完整渲染引擎核。
+_Avoid_：在本仓重实现 Mesh/PBR/阴影/IBL
 
-**kmp-scene-3d-gltf / kmp-gltf**：
-    引擎同仓可选包：加载真 glb 时由 Demo/业务 `implementation` 桥包；Core 可不强制捆绑 Draco。
-_Avoid_：在 Kuikly Core 解析 glb；依赖 holm-gltf
+**kmp-scene-3d-gltf**：
+引擎唯一 glTF 包；本仓 0.5 加载 API 依赖它。
+_Avoid_：在 Core 内再实现一份解析；holm-gltf；单独的 `kmp-gltf` 业务坐标（过渡除外）
 
 **H5 冒烟**：
-    仓内 `scripts/h5-smoke.mjs`（Playwright）：全量重建后对 home / models(SittingBox+Tokyo) / lights 做双 oracle（`__scene3dDiag`·draws/tris + 画布中心 luma）；产物 `build/h5-smoke/`。绿只证明工程门禁，**不**代替 `device-check-list` 真机勾选。
-_Avoid_：把冒烟绿当成 0.4 H5 已勾；用会话里手工点浏览器当唯一验收
+`scripts/h5-smoke.mjs`；绿只证明工程门禁，**不**代替真机表。
+_Avoid_：冒烟绿当成四端已勾
 
 **EngineSurface / EngineSurfaces**：
-    引擎公开建面契约；本 UI 层只调 `EngineSurfaces.create(平台 View, w, h)`，再经 `Engine` Present。
-_Avoid_：本仓持有 `GpuSurface`；调用 `AndroidSurfaces`/`IosSurfaces`/… 
+只经引擎建面与 Present。
+_Avoid_：本仓持有 `GpuSurface`；直调各端 `*Surfaces`
 
 **图形后端 / kmp-wgpu**：
-    引擎首发 GPU 后端，**后期可换**。本 UI 层 **不** 直接依赖 `kmp-wgpu` / `kmp-wgpu-surface`。
-_Avoid_：FullscreenPass / ModelPass；本仓 `api`/`implementation` 裸依赖 wgpu
+本 UI 层 **不** 直接依赖 `kmp-wgpu*`。
+_Avoid_：FullscreenPass / ModelPass；裸依赖 wgpu

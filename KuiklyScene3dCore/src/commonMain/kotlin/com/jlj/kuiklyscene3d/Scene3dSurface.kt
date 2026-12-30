@@ -14,7 +14,9 @@ import com.tencent.kuikly.core.base.ViewContainer
 import com.tencent.kuikly.core.nvi.serialization.json.JSONObject
 
 /**
- * Kuikly declarative node for `KRScene3dSurface`.
+ * @CreateDate: 2026/12/29
+ * @Author: sofarnobug
+ * @Description: Kuikly 声明式节点，对应原生 `KRScene3dSurface`。
  */
 class Scene3dSurfaceView : DeclarativeBaseView<Scene3dSurfaceAttr, Scene3dSurfaceEvent>() {
     override fun createAttr(): Scene3dSurfaceAttr = Scene3dSurfaceAttr()
@@ -64,6 +66,12 @@ class Scene3dSurfaceAttr : ComposeAttr() {
         return this
     }
 
+    /** 查看器手势（单指轨道 / 双指捏合 / 双指平移）；默认开（ADR 0003）。 */
+    fun gesturesEnabled(value: Boolean): Scene3dSurfaceAttr {
+        PROP_GESTURES with if (value) 1 else 0
+        return this
+    }
+
     companion object {
         const val PROP_CONTENT_ID = "contentId"
         const val PROP_PLAYING = "playing"
@@ -71,7 +79,9 @@ class Scene3dSurfaceAttr : ComposeAttr() {
         const val PROP_SPIN_PHASE = "spinPhasePerIndex"
         const val PROP_SPIN_SPEED = "spinSpeed"
         const val PROP_MODEL_ASSET = "modelAsset"
+        const val PROP_GESTURES = "gesturesEnabled"
         const val DEFAULT_PLAYING = true
+        const val DEFAULT_GESTURES = true
     }
 }
 
@@ -88,10 +98,16 @@ class Scene3dSurfaceEvent : ComposeEvent() {
         register(ON_PERF) { handler(it as? JSONObject ?: JSONObject()) }
     }
 
+    /** 短触拾取（ADR 0003）；字段 nodeName / distance / x / y / z。 */
+    fun onPick(handler: (JSONObject) -> Unit) {
+        register(ON_PICK) { handler(it as? JSONObject ?: JSONObject()) }
+    }
+
     companion object {
         const val ON_READY = "onReady"
         const val ON_ERROR = "onError"
         const val ON_PERF = "onPerf"
+        const val ON_PICK = "onPick"
     }
 }
 
@@ -100,7 +116,7 @@ fun ViewContainer<*, *>.Scene3dSurface(init: Scene3dSurfaceView.() -> Unit) {
 }
 
 /**
- * Compose entry: registers [scene]/[camera], drives native [KRScene3dSurface] frame pump.
+ * Compose 入口：登记 [scene]/[camera]，驱动原生 [KRScene3dSurface] 帧泵。
  */
 @Composable
 fun Scene3dSurface(
@@ -112,9 +128,11 @@ fun Scene3dSurface(
     spinSpeed: Float = SceneSpinYAnimator.DEFAULT_SPEED,
     /** H5 宿主真模路径；同堆端可传但 View 不读。 */
     modelAssetPath: String? = null,
+    gesturesEnabled: Boolean = Scene3dSurfaceAttr.DEFAULT_GESTURES,
     onReady: (() -> Unit)? = null,
     onError: ((code: String, message: String) -> Unit)? = null,
     onPerf: ((FramePerfSample) -> Unit)? = null,
+    onPick: ((nodeName: String, distance: Float, x: Float, y: Float, z: Float) -> Unit)? = null,
 ) {
     val contentId = Scene3dContentRegistry.register(scene, camera)
     val bridgeJson = Scene3dBridgeCodec.encode(scene, camera)
@@ -130,6 +148,7 @@ fun Scene3dSurface(
                 spinPhasePerIndex(spinPhasePerIndex)
                 spinSpeed(spinSpeed)
                 modelAsset(modelAssetPath.orEmpty())
+                gesturesEnabled(gesturesEnabled)
             }
             view.getViewEvent().apply {
                 onReady {
@@ -148,7 +167,17 @@ fun Scene3dSurface(
                             frameMs = json.optDouble("frameMs", 0.0).toFloat(),
                             drawCalls = json.optInt("drawCalls", 0),
                             triangleApprox = json.optInt("triangleApprox", 0),
+                            gpuMs = json.optDouble("gpuMs", Double.NaN).toFloat(),
                         ),
+                    )
+                }
+                onPick { json ->
+                    onPick?.invoke(
+                        json.optString("nodeName", ""),
+                        json.optDouble("distance", 0.0).toFloat(),
+                        json.optDouble("x", 0.0).toFloat(),
+                        json.optDouble("y", 0.0).toFloat(),
+                        json.optDouble("z", 0.0).toFloat(),
                     )
                 }
             }

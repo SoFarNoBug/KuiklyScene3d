@@ -4,8 +4,9 @@ import com.jlj.kmp.scene3d.PerspectiveCamera
 import com.jlj.kmp.scene3d.Scene
 
 /**
- * Bridges Compose/common [Scene]/[PerspectiveCamera] into native KR views via string contentId.
- * Single-threaded UI / render hosts; no JVM-only synchronized.
+ * @CreateDate: 2026/12/29
+ * @Author: sofarnobug
+ * @Description: 用字符串 contentId 把 Compose/common 的 [Scene]/[PerspectiveCamera] 桥到原生 KR View。单线程 UI/渲染宿主；不用 JVM synchronized。
  */
 object Scene3dContentRegistry {
     private var seq = 1
@@ -27,7 +28,7 @@ object Scene3dContentRegistry {
 
     fun get(id: String): Entry? = map[id]
 
-    /** Host-side inject (H5 bridge decode into local heap). */
+    /** 宿主侧注入（H5 bridge 解码进本堆）。 */
     fun put(id: String, scene: Scene, camera: PerspectiveCamera) {
         if (id.isEmpty()) return
         map[id] = Entry(scene, camera)

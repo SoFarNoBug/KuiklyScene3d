@@ -43,6 +43,8 @@ kotlin {
                 api("com.tencent.kuikly-open:core-annotations:${Version.getKuiklyVersion()}")
                 api("com.tencent.kuikly-open:compose:${Version.getKuiklyVersion()}")
                 api("io.github.sofarnobug:kmp-scene-3d:0.4.0")
+                // ADR 0003：单包带一等 loadGltf（合并后的唯一 glTF 坐标）
+                api("io.github.sofarnobug:kmp-scene-3d-gltf:0.4.0")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
             }
         }
@@ -63,8 +65,6 @@ kotlin {
         val jsMain by getting {
             dependencies {
                 implementation("com.tencent.kuikly-open.core-render-web:base:${Version.getKuiklyVersion()}")
-                // H5 宿主侧真 glb：IrGltfLoader（bridge 仅 AABB）
-                implementation("io.github.sofarnobug:kmp-scene-3d-gltf:0.4.0")
             }
         }
     }

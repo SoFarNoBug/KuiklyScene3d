@@ -4,28 +4,35 @@ import android.content.Context
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.Choreographer
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.view.View
 import com.jlj.kmp.scene3d.Engine
 import com.jlj.kmp.scene3d.EngineSurfaces
 import com.jlj.kmp.scene3d.FramePerfListener
 import com.jlj.kmp.scene3d.FramePerfSample
 import com.jlj.kmp.scene3d.FramePump
+import com.jlj.kmp.scene3d.OrbitController
 import com.tencent.kuikly.core.render.android.expand.component.KRView
 import com.tencent.kuikly.core.render.android.export.KuiklyRenderCallback
+import kotlin.math.atan2
+import kotlin.math.sqrt
 import org.json.JSONObject
 
 /**
  * @CreateDate: 2026/12/29
  * @Author: sofarnobug
- * @Description: Android KR Present：SurfaceView → EngineSurfaces + Engine；Choreographer 覆盖 FramePump。
+ * @Description: Android KR Present：SurfaceView → EngineSurfaces + Engine；手势/拾取（ADR 0003）。
  */
 class KRScene3dSurfaceView(context: Context) : KRView(context), SurfaceHolder.Callback {
     private val surfaceView = SurfaceView(context)
 
     private var _contentId: String = ""
     private var _playing: Boolean = true
+    private var _gesturesEnabled: Boolean = Scene3dSurfaceAttr.DEFAULT_GESTURES
     private var _engine: Engine? = null
     private var _surfaceWidth: Int = 1
     private var _surfaceHeight: Int = 1
@@ -34,10 +41,33 @@ class KRScene3dSurfaceView(context: Context) : KRView(context), SurfaceHolder.Ca
     private var _onReady: KuiklyRenderCallback? = null
     private var _onError: KuiklyRenderCallback? = null
     private var _onPerf: KuiklyRenderCallback? = null
+    private var _onPick: KuiklyRenderCallback? = null
 
     private var _renderThread: HandlerThread? = null
     private var _renderHandler: Handler? = null
     private var _framePump: ChoreographerFramePump? = null
+
+    private var _orbit: OrbitController? = null
+    private var _lastX: Float = 0f
+    private var _lastY: Float = 0f
+    private var _downX: Float = 0f
+    private var _downY: Float = 0f
+    private var _moved: Boolean = false
+    private var _pointerCount: Int = 0
+    private var _lastPanX: Float = 0f
+    private var _lastPanY: Float = 0f
+
+    private val _scaleDetector = ScaleGestureDetector(
+        context,
+        object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                if (!_gesturesEnabled) return false
+                ensureOrbit()?.zoom(1f / detector.scaleFactor.coerceIn(0.5f, 2f))
+                applyOrbit()
+                return true
+            }
+        },
+    )
 
     init {
         addView(
@@ -46,12 +76,14 @@ class KRScene3dSurfaceView(context: Context) : KRView(context), SurfaceHolder.Ca
         )
         surfaceView.holder.addCallback(this)
         setBackgroundColor(0xFF0D1117.toInt())
+        surfaceView.setOnTouchListener(View.OnTouchListener { _, event -> handleTouch(event) })
     }
 
     override fun setProp(propKey: String, propValue: Any): Boolean {
         return when (propKey) {
             Scene3dSurfaceAttr.PROP_CONTENT_ID -> {
                 _contentId = propValue.toString()
+                _orbit = null
                 true
             }
             Scene3dSurfaceAttr.PROP_BRIDGE_SCENE_JSON -> true
@@ -59,6 +91,11 @@ class KRScene3dSurfaceView(context: Context) : KRView(context), SurfaceHolder.Ca
                 _playing = propValue.toString().toIntOrNull()?.let { it != 0 }
                     ?: (propValue as? Boolean ?: true)
                 _renderHandler?.post { syncPlaying() }
+                true
+            }
+            Scene3dSurfaceAttr.PROP_GESTURES -> {
+                _gesturesEnabled = propValue.toString().toIntOrNull()?.let { it != 0 }
+                    ?: (propValue as? Boolean ?: true)
                 true
             }
             Scene3dSurfaceEvent.ON_READY -> {
@@ -75,7 +112,121 @@ class KRScene3dSurfaceView(context: Context) : KRView(context), SurfaceHolder.Ca
                 _renderHandler?.post { syncPerfListener() }
                 true
             }
+            Scene3dSurfaceEvent.ON_PICK -> {
+                _onPick = propValue as? KuiklyRenderCallback
+                true
+            }
             else -> super.setProp(propKey, propValue)
+        }
+    }
+
+    private fun handleTouch(event: MotionEvent): Boolean {
+        if (!_gesturesEnabled && event.actionMasked != MotionEvent.ACTION_UP) {
+            return false
+        }
+        _scaleDetector.onTouchEvent(event)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                _pointerCount = 1
+                _downX = event.x
+                _downY = event.y
+                _lastX = event.x
+                _lastY = event.y
+                _moved = false
+                return true
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                _pointerCount = event.pointerCount
+                if (_pointerCount >= 2) {
+                    _lastPanX = (event.getX(0) + event.getX(1)) * 0.5f
+                    _lastPanY = (event.getY(0) + event.getY(1)) * 0.5f
+                }
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!_gesturesEnabled) return true
+                if (event.pointerCount >= 2) {
+                    val cx = (event.getX(0) + event.getX(1)) * 0.5f
+                    val cy = (event.getY(0) + event.getY(1)) * 0.5f
+                    val dx = cx - _lastPanX
+                    val dy = cy - _lastPanY
+                    _lastPanX = cx
+                    _lastPanY = cy
+                    if (!_scaleDetector.isInProgress) {
+                        val orbit = ensureOrbit() ?: return true
+                        val dist = orbit.distance.coerceAtLeast(0.1f)
+                        orbit.pan(-dx * 0.002f * dist, dy * 0.002f * dist)
+                        applyOrbit()
+                    }
+                    _moved = true
+                } else if (!_scaleDetector.isInProgress) {
+                    val dx = event.x - _lastX
+                    val dy = event.y - _lastY
+                    _lastX = event.x
+                    _lastY = event.y
+                    if (kotlin.math.abs(dx) + kotlin.math.abs(dy) > 2f) _moved = true
+                    ensureOrbit()?.orbit(dx * 0.005f, -dy * 0.005f)
+                    applyOrbit()
+                }
+                return true
+            }
+            MotionEvent.ACTION_POINTER_UP -> {
+                _pointerCount = event.pointerCount - 1
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val travel = sqrt(
+                    (event.x - _downX) * (event.x - _downX) +
+                        (event.y - _downY) * (event.y - _downY),
+                )
+                if (!_moved && travel < TAP_SLOP_PX && _onPick != null) {
+                    val x = event.x
+                    val y = event.y
+                    _renderHandler?.post { firePickAt(x, y) }
+                }
+                _pointerCount = 0
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun ensureOrbit(): OrbitController? {
+        val cam = Scene3dContentRegistry.get(_contentId)?.camera ?: return null
+        val existing = _orbit
+        if (existing != null) return existing
+        val dx = cam.position.x - cam.target.x
+        val dy = cam.position.y - cam.target.y
+        val dz = cam.position.z - cam.target.z
+        val dist = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(0.2f)
+        val yaw = atan2(dx, dz)
+        val pitch = atan2(dy, sqrt(dx * dx + dz * dz))
+        return OrbitController(
+            target = cam.target,
+            distance = dist,
+            yawRadians = yaw,
+            pitchRadians = pitch,
+        ).also { _orbit = it }
+    }
+
+    private fun applyOrbit() {
+        val cam = Scene3dContentRegistry.get(_contentId)?.camera ?: return
+        _orbit?.applyTo(cam)
+    }
+
+    private fun firePickAt(x: Float, y: Float) {
+        val engine = _engine ?: return
+        val hit = engine.pick(x, y) ?: return
+        val p = hit.worldPoint
+        post {
+            _onPick?.invoke(
+                JSONObject()
+                    .put("nodeName", hit.node.name)
+                    .put("distance", hit.distance.toDouble())
+                    .put("x", p.x.toDouble())
+                    .put("y", p.y.toDouble())
+                    .put("z", p.z.toDouble()),
+            )
         }
     }
 
@@ -183,13 +334,18 @@ class KRScene3dSurfaceView(context: Context) : KRView(context), SurfaceHolder.Ca
     }
 
     private fun firePerf(sample: FramePerfSample) {
-        _onPerf?.invoke(
-            JSONObject()
-                .put("fps", sample.fps.toDouble())
-                .put("frameMs", sample.frameMs.toDouble())
-                .put("drawCalls", sample.drawCalls)
-                .put("triangleApprox", sample.triangleApprox),
-        )
+        val json = JSONObject()
+            .put("fps", sample.fps.toDouble())
+            .put("frameMs", sample.frameMs.toDouble())
+            .put("drawCalls", sample.drawCalls)
+            .put("triangleApprox", sample.triangleApprox)
+        val gpu = sample.gpuMs.toDouble()
+        if (gpu.isFinite()) {
+            json.put("gpuMs", gpu)
+        } else {
+            json.put("gpuMs", JSONObject.NULL)
+        }
+        _onPerf?.invoke(json)
     }
 
     override fun onDetachedFromWindow() {
@@ -215,6 +371,7 @@ class KRScene3dSurfaceView(context: Context) : KRView(context), SurfaceHolder.Ca
 
     companion object {
         const val VIEW_NAME: String = Scene3dSurfaceView.VIEW_NAME
+        private const val TAP_SLOP_PX = 12f
     }
 }
 
@@ -232,7 +389,6 @@ private class ChoreographerFramePump(
     private val _callback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
             val frame = _onFrame ?: return
-            // 暂停只跳帧，继续挂下一拍，避免 Engine._running 卡死无法重 arm。
             if (isActive()) {
                 val dt = if (_lastFrameNs == 0L) {
                     1f / 60f
@@ -245,7 +401,6 @@ private class ChoreographerFramePump(
                     beforeFrame()
                     frame(dt)
                 } catch (_: Throwable) {
-                    // 单帧失败不杀泵
                 }
             }
             if (_onFrame != null) schedule()

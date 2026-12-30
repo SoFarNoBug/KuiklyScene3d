@@ -430,6 +430,8 @@ async function main() {
         minTris: 100,
         requireModelOk: true,
         modelDetailIncludes: 'SittingBox.glb',
+        // 资产 baseColor≈0.06 + morph 未上 GPU；轮廓可见即可（门禁文案「可偏暗」）。
+        minLuma: 4,
       })
     } catch (e) {
       fail('models-SittingBox', String(e.message || e))

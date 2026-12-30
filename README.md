@@ -6,15 +6,15 @@
 
 |         |                                                          |
 | ------- | -------------------------------------------------------- |
-| Maven   | `io.github.sofarnobug:kuikly-scene-3d:0.4.0`（渠道待发；Content-Complete 同波） |
+| Maven   | `io.github.sofarnobug:kuikly-scene-3d`（**目标 0.5** 完整查看器；0.4 实现 Unreleased） |
 | 模块      | `:KuiklyScene3dCore` · `:scene3dDemo` · 四端 App           |
 | 包名      | `com.jlj.kuiklyscene3d` / Demo `com.jlj.kuiklyscene3dui` |
 | 端       | Android / iOS / 鸿蒙 / H5                                  |
-| 引擎      | [kmp-scene-3d](../kmp-scene-3d) **0.4**（ADR 0006；Present/FramePerf 含于 0.2–0.3） |
+| 引擎      | [kmp-scene-3d](../kmp-scene-3d) **目标 0.5**（ADR 0007）；0.4 主实现已落地 |
 | Demo    | `home` · `models`（SittingBox / LittlestTokyo）· `lights` · `perf` |
 | H5 门禁   | `npm run h5-smoke`（绿≠真机已勾） |
 
-身份 SoT：[CONTEXT.md](CONTEXT.md) · [ADR 0001](docs/adr/0001-kuikly-scene3d-as-ui-adapter.md) · [ADR 0002](docs/adr/0002-kuikly-ui-layer-zero-wgpu-0.2.md) · 引擎 [ADR 0006](../kmp-scene-3d/docs/adr/0006-content-complete-0.4.md) · [AGENTS.md](AGENTS.md)。
+身份 SoT：[CONTEXT.md](CONTEXT.md) · [ADR 0001](docs/adr/0001-kuikly-scene3d-as-ui-adapter.md) · [ADR 0002](docs/adr/0002-kuikly-ui-layer-zero-wgpu-0.2.md) · **[ADR 0003](docs/adr/0003-complete-viewer-ui-0.5.md)** · 引擎 [ADR 0007](../kmp-scene-3d/docs/adr/0007-complete-rendering-engine-0.5.md) · [AGENTS.md](AGENTS.md)。
 
 ---
 

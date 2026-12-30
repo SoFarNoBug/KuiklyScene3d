@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased / 0.5.0 — 2026-12-30
+
+完整查看器 UI（ADR 0003；对齐引擎 ADR 0007）。
+
+- [ADD] Core `api` 依赖 `kmp-scene-3d-gltf`；一等 `Scene3dGltf.loadInto` / `loadIntoAsync`
+- [ADD] `gesturesEnabled`（默认开）+ Compose/Attr；Android / H5 接 `OrbitController`（轨道/捏合或滚轮）
+- [ADD] `onPick` 事件（短触 → `Engine.pick`）；`onPerf` 透传 `gpuMs`
+- [NOTE] 引擎侧影/IBL/后处理 GPU 全栈与 tip 门禁仍随引擎 CHANGELOG BLOCKED 项
+
 ## Unreleased / 0.4.0 — 2026-12-29
 
 对齐引擎 ADR 0006 Content-Complete；依赖 `kmp-scene-3d:0.4.0`。

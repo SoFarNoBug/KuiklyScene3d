@@ -31,9 +31,13 @@ import com.tencent.kuikly.compose.setContent
 import com.tencent.kuikly.compose.ui.Alignment
 import com.tencent.kuikly.compose.ui.Modifier
 import com.tencent.kuikly.compose.ui.graphics.Color
+import com.tencent.kuikly.compose.ui.platform.LocalActivity
 import com.tencent.kuikly.compose.ui.unit.dp
 import com.tencent.kuikly.compose.ui.unit.sp
 import com.tencent.kuikly.core.annotations.Page
+import com.tencent.kuikly.core.module.RouterModule
+import com.tencent.kuikly.core.nvi.serialization.json.JSONObject
+import com.tencent.kuikly.core.pager.Pager
 import kotlinx.coroutines.delay
 import kotlin.math.cos
 import kotlin.math.sin
@@ -79,11 +83,12 @@ private fun Scene3dPerfScreen(
     scene: Scene,
     camera: PerspectiveCamera,
 ) {
+    val localPager = LocalActivity.current.getPager() as Pager
     var load by remember {
         applyPerfLoad(scene, PerfLoad.S1_9)
         mutableStateOf(PerfLoad.S1_9)
     }
-    var perfText by remember { mutableStateOf("fps=— frameMs=— draws=— tris=—") }
+    var perfText by remember { mutableStateOf("fps=— frameMs=— gpuMs=— draws=— tris=—") }
     val spin = remember {
         SceneSpinYAnimator(
             phasePerIndex = SceneSpinYAnimator.PERF_PHASE,
@@ -112,9 +117,7 @@ private fun Scene3dPerfScreen(
                 spinPhasePerIndex = SceneSpinYAnimator.PERF_PHASE,
                 spinSpeed = SceneSpinYAnimator.PERF_SPEED,
                 onPerf = { sample ->
-                    val ms = ((sample.frameMs * 10f).toInt() / 10f)
-                    perfText =
-                        "fps=${sample.fps.toInt()} frameMs=${ms} draws=${sample.drawCalls} tris=${sample.triangleApprox}"
+                    perfText = formatPerfHud(sample)
                 },
             )
         }
@@ -124,8 +127,8 @@ private fun Scene3dPerfScreen(
                 .padding(12.dp),
         ) {
             Text(
-                text = "Perf · ${load.label}\n$perfText",
-                fontSize = 13.sp,
+                text = "Perf · ${load.label}\n$perfText\n期望: Android gpuMs=有限正数(OK)；H5 可 NaN",
+                fontSize = 12.sp,
                 color = Color.White,
                 modifier = Modifier
                     .background(Color(0x99000000), RoundedCornerShape(8.dp))
@@ -150,6 +153,16 @@ private fun Scene3dPerfScreen(
                             }
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                     )
+                }
+            }
+            Row(modifier = Modifier.padding(top = 8.dp)) {
+                NavChip("← Home") {
+                    localPager.acquireModule<RouterModule>(RouterModule.MODULE_NAME)
+                        .openPage("home", JSONObject())
+                }
+                NavChip("Lights") {
+                    localPager.acquireModule<RouterModule>(RouterModule.MODULE_NAME)
+                        .openPage("lights", JSONObject())
                 }
             }
         }

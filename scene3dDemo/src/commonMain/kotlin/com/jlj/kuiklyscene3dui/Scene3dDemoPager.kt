@@ -84,7 +84,7 @@ private fun Scene3dDemoScreen(
     camera: PerspectiveCamera,
 ) {
     val localPager = LocalActivity.current.getPager() as Pager
-    var perfText by remember { mutableStateOf("fps=— frameMs=— draws=— tris=—") }
+    var perfText by remember { mutableStateOf("fps=— frameMs=— gpuMs=— draws=— tris=—") }
 
     val spin = remember {
         SceneSpinYAnimator(
@@ -107,9 +107,7 @@ private fun Scene3dDemoScreen(
             modifier = Modifier.fillMaxSize(),
             playing = true,
             onPerf = { sample ->
-                val ms = ((sample.frameMs * 10f).toInt() / 10f)
-                perfText =
-                    "fps=${sample.fps.toInt()} frameMs=${ms} draws=${sample.drawCalls} tris=${sample.triangleApprox}"
+                perfText = formatPerfHud(sample)
             },
         )
         Column(
@@ -149,6 +147,19 @@ private fun Scene3dDemoScreen(
                         .clickable {
                             localPager.acquireModule<RouterModule>(RouterModule.MODULE_NAME)
                                 .openPage("lights", JSONObject())
+                        }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+                Text(
+                    text = "IBL",
+                    fontSize = 14.sp,
+                    color = Color.White,
+                    modifier = Modifier
+                        .padding(end = 8.dp)
+                        .background(Color(0xFFB45309), RoundedCornerShape(8.dp))
+                        .clickable {
+                            localPager.acquireModule<RouterModule>(RouterModule.MODULE_NAME)
+                                .openPage("ibl", JSONObject())
                         }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 )

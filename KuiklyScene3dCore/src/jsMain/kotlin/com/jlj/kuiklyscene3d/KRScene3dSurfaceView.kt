@@ -42,6 +42,14 @@ class KRScene3dSurfaceView : IKuiklyRenderViewExport {
     private var _onReady: KuiklyRenderCallback? = null
     private var _onError: KuiklyRenderCallback? = null
     private var _onPerf: KuiklyRenderCallback? = null
+    private var _onPick: KuiklyRenderCallback? = null
+    private var _gesturesEnabled: Boolean = Scene3dSurfaceAttr.DEFAULT_GESTURES
+    private var _orbit: com.jlj.kmp.scene3d.OrbitController? = null
+    private var _ptrDownX: Double = 0.0
+    private var _ptrDownY: Double = 0.0
+    private var _ptrLastX: Double = 0.0
+    private var _ptrLastY: Double = 0.0
+    private var _ptrMoved: Boolean = false
     private var _attached: Boolean = false
     private var _readyPollId: Int = 0
     private var _readyPollAttempts: Int = 0
@@ -122,12 +130,25 @@ class KRScene3dSurfaceView : IKuiklyRenderViewExport {
                 syncPerfListener()
                 true
             }
+            Scene3dSurfaceEvent.ON_PICK -> {
+                _onPick = propValue as? KuiklyRenderCallback
+                true
+            }
+            Scene3dSurfaceAttr.PROP_GESTURES -> {
+                _gesturesEnabled = when (propValue) {
+                    is Boolean -> propValue
+                    is Number -> propValue.toInt() != 0
+                    else -> propValue.toString().toIntOrNull()?.let { it != 0 } ?: true
+                }
+                true
+            }
             else -> false
         }
     }
 
     override fun onAddToParent(parent: Element) {
         _attached = true
+        wireGestures()
         ensureSession()
         syncPlaying()
     }
@@ -638,15 +659,98 @@ class KRScene3dSurfaceView : IKuiklyRenderViewExport {
 
     private fun firePerf(sample: FramePerfSample) {
         runCatching {
-            _onPerf?.invoke(
-                mapOf(
-                    "fps" to sample.fps.toDouble(),
-                    "frameMs" to sample.frameMs.toDouble(),
-                    "drawCalls" to sample.drawCalls,
-                    "triangleApprox" to sample.triangleApprox,
-                ),
+            // JSON 禁止 NaN；缺省键 → Compose optDouble 默认 NaN。
+            val payload = mutableMapOf<String, Any>(
+                "fps" to sample.fps.toDouble(),
+                "frameMs" to sample.frameMs.toDouble(),
+                "drawCalls" to sample.drawCalls,
+                "triangleApprox" to sample.triangleApprox,
             )
+            val gpu = sample.gpuMs.toDouble()
+            if (gpu.isFinite()) payload["gpuMs"] = gpu
+            _onPerf?.invoke(payload)
         }
+    }
+
+    private fun wireGestures() {
+        canvas.onpointerdown = { ev ->
+            _ptrDownX = ev.offsetX
+            _ptrDownY = ev.offsetY
+            _ptrLastX = ev.offsetX
+            _ptrLastY = ev.offsetY
+            _ptrMoved = false
+            canvas.setPointerCapture(ev.pointerId)
+        }
+        canvas.onpointermove = { ev ->
+            if (_gesturesEnabled) {
+                val dx = ev.offsetX - _ptrLastX
+                val dy = ev.offsetY - _ptrLastY
+                _ptrLastX = ev.offsetX
+                _ptrLastY = ev.offsetY
+                if (kotlin.math.abs(dx) + kotlin.math.abs(dy) > 2.0) _ptrMoved = true
+                ensureOrbit()?.let { orbit ->
+                    orbit.orbit((dx * 0.005).toFloat(), (-dy * 0.005).toFloat())
+                    applyOrbit()
+                }
+            }
+        }
+        canvas.onpointerup = { ev ->
+            val travel = kotlin.math.sqrt(
+                (ev.offsetX - _ptrDownX) * (ev.offsetX - _ptrDownX) +
+                    (ev.offsetY - _ptrDownY) * (ev.offsetY - _ptrDownY),
+            )
+            if (!_ptrMoved && travel < 12.0 && _onPick != null) {
+                firePickAt(ev.offsetX.toFloat(), ev.offsetY.toFloat())
+            }
+            runCatching { canvas.releasePointerCapture(ev.pointerId) }
+        }
+        canvas.onwheel = { ev ->
+            if (_gesturesEnabled) {
+                ensureOrbit()?.let { orbit ->
+                    val factor = if (ev.deltaY > 0) 1.1f else 0.9f
+                    orbit.zoom(factor)
+                    applyOrbit()
+                }
+                ev.preventDefault()
+            }
+        }
+    }
+
+    private fun ensureOrbit(): com.jlj.kmp.scene3d.OrbitController? {
+        val cam = Scene3dContentRegistry.get(_contentId)?.camera ?: return null
+        _orbit?.let { return it }
+        val dx = cam.position.x - cam.target.x
+        val dy = cam.position.y - cam.target.y
+        val dz = cam.position.z - cam.target.z
+        val dist = kotlin.math.sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(0.2f)
+        val yaw = kotlin.math.atan2(dx, dz)
+        val pitch = kotlin.math.atan2(dy, kotlin.math.sqrt(dx * dx + dz * dz))
+        return com.jlj.kmp.scene3d.OrbitController(
+            target = cam.target,
+            distance = dist,
+            yawRadians = yaw,
+            pitchRadians = pitch,
+        ).also { _orbit = it }
+    }
+
+    private fun applyOrbit() {
+        val cam = Scene3dContentRegistry.get(_contentId)?.camera ?: return
+        _orbit?.applyTo(cam)
+    }
+
+    private fun firePickAt(x: Float, y: Float) {
+        val engine = _engine ?: return
+        val hit = engine.pick(x, y) ?: return
+        val p = hit.worldPoint
+        _onPick?.invoke(
+            mapOf(
+                "nodeName" to hit.node.name,
+                "distance" to hit.distance.toDouble(),
+                "x" to p.x.toDouble(),
+                "y" to p.y.toDouble(),
+                "z" to p.z.toDouble(),
+            ),
+        )
     }
 
     private fun propAsFloat(propValue: Any, default: Float): Float {

@@ -31,7 +31,7 @@ internal fun frameCameraToScene(
     val halfFov = camera.fovyRadians * 0.5f
     val dist = (radius * padding) / tan(halfFov).coerceAtLeast(0.1f)
     camera.target = target
-    camera.position = Vec3(cx, cy + radius * 0.25f, cz + dist)
+    camera.position = Vec3(cx, cy + radius * 0.12f, cz + dist)
     camera.near = max(0.05f, dist * 0.002f).coerceAtMost(radius * 0.05f)
     camera.far = max(100f, dist + radius * 6f)
     fitGalleryPointLights(scene, target, radius)

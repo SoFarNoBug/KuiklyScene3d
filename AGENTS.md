@@ -4,8 +4,8 @@
 
 - 产品：**kuikly_scene_3d**（`kmp-scene-3d` 的 **Kuikly UI 层**，可发布）
 - 模块：`:KuiklyScene3dCore` + `:scene3dDemo` + 四端 App
-- Maven：`io.github.sofarnobug:kuikly-scene-3d`（**0.4.0** tip；Content-Complete 同波引擎 ADR 0006；渠道待发）
-- 依赖（0.2+）：`kmp-scene-3d` + Kuikly；**禁止** Core 直接依赖 `kmp-wgpu*`；真 glb 经引擎桥包 `kmp-scene-3d-gltf`（Demo/业务按需），不解析进 Core
+- Maven：`io.github.sofarnobug:kuikly-scene-3d`（**目标 0.5** 完整查看器 · [ADR 0003](docs/adr/0003-complete-viewer-ui-0.5.md)；**0.4** 同波引擎 ADR 0006 主实现已落地）
+- 依赖（0.2+）：`kmp-scene-3d` + Kuikly；**禁止** Core 直接依赖 `kmp-wgpu*`；**0.5** 单包依赖合并后的 `kmp-scene-3d-gltf` 提供一等加载（不另拆 kuikly gltf 包）
 - Demo：`home` / `models`（SittingBox·Tokyo）/ `lights` / `perf`；H5 `npm run h5-smoke`
 - 门禁：[`docs/device-check-list.md`](docs/device-check-list.md) · Tokyo [`docs/reviews/device-check-list/tokyo-h5-parity.md`](docs/reviews/device-check-list/tokyo-h5-parity.md)
 
@@ -13,7 +13,7 @@
 
 1. 本文件
 2. [CONTEXT.md](CONTEXT.md)
-3. [ADR 0001](docs/adr/0001-kuikly-scene3d-as-ui-adapter.md) · [0002](docs/adr/0002-kuikly-ui-layer-zero-wgpu-0.2.md) · 引擎 [ADR 0006](../kmp-scene-3d/docs/adr/0006-content-complete-0.4.md)
+3. [ADR 0001](docs/adr/0001-kuikly-scene3d-as-ui-adapter.md) · [0002](docs/adr/0002-kuikly-ui-layer-zero-wgpu-0.2.md) · **[0003](docs/adr/0003-complete-viewer-ui-0.5.md)** · 引擎 [ADR 0007](../kmp-scene-3d/docs/adr/0007-complete-rendering-engine-0.5.md)
 4. [docs/device-check-list.md](docs/device-check-list.md) · 引擎 [roadmap](../kmp-scene-3d/docs/roadmap.md)
 
 ## 硬规则
