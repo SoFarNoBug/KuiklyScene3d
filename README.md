@@ -10,10 +10,11 @@
 | 模块      | `:KuiklyScene3dCore` · `:scene3dDemo` · 四端 App           |
 | 包名      | `com.jlj.kuiklyscene3d` / Demo `com.jlj.kuiklyscene3dui` |
 | 端       | Android / iOS / 鸿蒙 / H5                                  |
-| 引擎      | [kmp-scene-3d](../kmp-scene-3d) **0.2** Present；**0.3** FramePerf（ADR 0005） |
-| Demo    | `:scene3dDemo` · 页名 `home`（多立方体 PBR + yaw）             |
+| 引擎      | [kmp-scene-3d](../kmp-scene-3d) **0.4**（ADR 0006；Present/FramePerf 含于 0.2–0.3） |
+| Demo    | `home` · `models`（SittingBox / LittlestTokyo）· `lights` · `perf` |
+| H5 门禁   | `npm run h5-smoke`（绿≠真机已勾） |
 
-身份 SoT：[CONTEXT.md](CONTEXT.md) · [ADR 0001](docs/adr/0001-kuikly-scene3d-as-ui-adapter.md) · [ADR 0002](docs/adr/0002-kuikly-ui-layer-zero-wgpu-0.2.md) · 引擎 [ADR 0005](../kmp-scene-3d/docs/adr/0005-frame-perf-push-contract-0.3.md) · [AGENTS.md](AGENTS.md)。
+身份 SoT：[CONTEXT.md](CONTEXT.md) · [ADR 0001](docs/adr/0001-kuikly-scene3d-as-ui-adapter.md) · [ADR 0002](docs/adr/0002-kuikly-ui-layer-zero-wgpu-0.2.md) · 引擎 [ADR 0006](../kmp-scene-3d/docs/adr/0006-content-complete-0.4.md) · [AGENTS.md](AGENTS.md)。
 
 ---
 
