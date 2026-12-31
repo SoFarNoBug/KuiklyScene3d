@@ -1,5 +1,6 @@
 package com.jlj.kuiklyscene3d
 
+import kotlinx.coroutines.runBlocking
 import android.content.Context
 import android.os.Handler
 import android.os.HandlerThread
@@ -263,7 +264,7 @@ class KRScene3dSurfaceView(context: Context) : KRView(context), SurfaceHolder.Ca
 
     private fun createEngine(surface: Surface, width: Int, height: Int) {
         destroyEngine()
-        val engineSurface = EngineSurfaces.create(surface, width, height)
+        val engineSurface = runBlocking { EngineSurfaces.create(surface, width, height) }
         if (engineSurface == null) {
             val err = EngineSurfaces.lastCreateError().ifBlank { "EngineSurfaces.create failed" }
             post {

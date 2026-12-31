@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — 2026-12-31 · 跟随 kmp-wgpu 0.9 / kmp-scene-3d 迁移
+
+- [CHANGE] 四端桥的 `EngineSurfaces.create(...)` 改为 `suspend` 调用（Android/iOS/鸿蒙用 `runBlocking` 包裹；H5 改为协程 `CoroutineScope` 建面，保留原回调节奏）
+- [CHANGE] H5 `h5App/index.html` 的 `window.__kmpWgpu` 改为 0.9 契约：`idlCall` / `idlCallAsync` / `idlCanvasCreate` / `abiVersion` / `hasWgpu`（移除旧 `createSession`）；同步新版 `kmp_wgpu_native.js` + `_bg.wasm`（含 0.9 IDL wasm 运行时）
+- [NOTE] Core 仍不直接依赖 `kmp-wgpu*`（ADR 0002 边界不变）；仅通过 `kmp-scene-3d` 间接使用
+
+
+
 ## Unreleased / 0.5.0 — 2026-12-30
 
 完整查看器 UI（ADR 0003；对齐引擎 ADR 0007）。

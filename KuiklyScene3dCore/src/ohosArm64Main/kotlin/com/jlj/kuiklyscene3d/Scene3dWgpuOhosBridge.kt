@@ -8,6 +8,7 @@ import com.jlj.kmp.scene3d.FramePerfListener
 import com.jlj.kmp.scene3d.FramePerfSample
 import com.jlj.kmp.scene3d.HostDrivenFramePump
 import kotlinx.cinterop.COpaquePointer
+import kotlinx.coroutines.runBlocking
 
 /**
  * @CreateDate: 2026/12/29
@@ -32,7 +33,7 @@ object Scene3dWgpuOhosBridge {
     fun create(nativeWindow: COpaquePointer?, width: Int, height: Int): Long {
         val w = width.coerceAtLeast(1)
         val h = height.coerceAtLeast(1)
-        val surface = EngineSurfaces.create(nativeWindow, w, h) ?: return 0L
+        val surface = runBlocking { EngineSurfaces.create(nativeWindow, w, h) } ?: return 0L
         val pump = HostDrivenFramePump()
         val engine = Engine().also { eng ->
             eng.framePump = pump

@@ -9,6 +9,7 @@ import com.jlj.kmp.scene3d.FramePerfSample
 import com.jlj.kmp.scene3d.HostDrivenFramePump
 import kotlinx.cinterop.COpaquePointer
 import kotlinx.cinterop.toCPointer
+import kotlinx.coroutines.runBlocking
 
 /**
  * @CreateDate: 2026/12/29
@@ -40,7 +41,7 @@ object Scene3dWgpuIosBridge {
             if (metalLayerPtr == 0L) null else metalLayerPtr.toCPointer()
         val w = width.coerceAtLeast(1)
         val h = height.coerceAtLeast(1)
-        val surface = EngineSurfaces.create(layer, w, h) ?: return 0L
+        val surface = runBlocking { EngineSurfaces.create(layer, w, h) } ?: return 0L
         val pump = HostDrivenFramePump()
         val engine = Engine().also { eng ->
             eng.framePump = pump

@@ -13,6 +13,10 @@ import com.jlj.kmp.scene3d.Vec3
 import com.jlj.kmp.scene3d.gltf.IrGltfLoader
 import com.tencent.kuikly.core.render.web.export.IKuiklyRenderViewExport
 import com.tencent.kuikly.core.render.web.ktx.KuiklyRenderCallback
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.browser.document
 import kotlinx.browser.window
 import org.khronos.webgl.ArrayBuffer
@@ -58,6 +62,7 @@ class KRScene3dSurfaceView : IKuiklyRenderViewExport {
     /** 正在加载的 asset；防止 bridge 每帧推送时反复 ++seq 取消未完成的 fetch。 */
     private var _loadingModelAsset: String = ""
     private var _modelLoadSeq: Int = 0
+    private val _createScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     /** true = 内容来自 bridge decode / modelAsset（分堆拷贝），宿主跑与 Demo 同一套 SceneSpinYAnimator。 */
     private var _contentFromBridge: Boolean = false
     private val _spinAnimator = SceneSpinYAnimator()
@@ -184,44 +189,46 @@ class KRScene3dSurfaceView : IKuiklyRenderViewExport {
         canvas.width = w
         canvas.height = h
         _creating = true
-        EngineSurfaces.create(
-            canvas = canvas,
-            width = w,
-            height = h,
-            onSuccess = { surface ->
+        _createScope.launch {
+            val surface = try {
+                EngineSurfaces.create(canvas = canvas, width = w, height = h)
+            } catch (t: Throwable) {
+                null
+            }
+            if (surface == null) {
                 _creating = false
-                val pump = IntervalFramePump(
-                    isActive = { _playing && _attached },
-                    beforeFrame = { dt ->
-                        syncCanvasSize()
-                        applyBridgeIfNeeded()
-                        val entry = Scene3dContentRegistry.get(_contentId) ?: return@IntervalFramePump
-                        if (_contentFromBridge) {
-                            _spinAnimator.tick(entry.scene, dt)
-                        }
-                        _engine?.setContent(entry.scene, entry.camera)
-                    },
-                )
-                _framePump = pump
-                _engine = Engine().also {
-                    it.framePump = pump
-                    it.attach(surface)
-                    it.onRenderError = { t ->
-                        fireError("RENDER_FAILED", t.message ?: "renderToSurface failed")
-                    }
-                }
-                syncPerfListener()
-                // ready 回调可能同步改 prop；先 ready 再 start，随后 watchdog 再 arm 一次
-                fireReady()
-                syncPlaying()
-                publishDiag("session-ready", "playing=$_playing attached=$_attached")
-            },
-            onError = { msg ->
-                _creating = false
+                val msg = EngineSurfaces.lastCreateError().ifBlank { "EngineSurfaces.create failed" }
                 fireError("CREATE_FAILED", msg)
                 fireReady()
-            },
-        )
+                return@launch
+            }
+            _creating = false
+            val pump = IntervalFramePump(
+                isActive = { _playing && _attached },
+                beforeFrame = { dt ->
+                    syncCanvasSize()
+                    applyBridgeIfNeeded()
+                    val entry = Scene3dContentRegistry.get(_contentId) ?: return@IntervalFramePump
+                    if (_contentFromBridge) {
+                        _spinAnimator.tick(entry.scene, dt)
+                    }
+                    _engine?.setContent(entry.scene, entry.camera)
+                },
+            )
+            _framePump = pump
+            _engine = Engine().also {
+                it.framePump = pump
+                it.attach(surface)
+                it.onRenderError = { t ->
+                    fireError("RENDER_FAILED", t.message ?: "renderToSurface failed")
+                }
+            }
+            syncPerfListener()
+            // ready 回调可能同步改 prop；先 ready 再 start，随后 watchdog 再 arm 一次
+            fireReady()
+            syncPlaying()
+            publishDiag("session-ready", "playing=$_playing attached=$_attached")
+        }
     }
 
     private fun syncCanvasSize() {

@@ -88,12 +88,28 @@
     }
     wasm_bindgen('kmp-wgpu-native/kmp_wgpu_native_bg.wasm')
       .then(function () {
+        function toI8(u8) {
+          const out = new Int8Array(u8.length);
+          for (let i = 0; i < u8.length; i++) out[i] = u8[i] | 0;
+          return out;
+        }
+        function toU8(a) {
+          return (a instanceof Uint8Array) ? a : new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+        }
         window.__kmpWgpu = {
           ready: true,
           abiVersion: function () { return wasm_bindgen.kmp_wgpu_abi_version(); },
           hasWgpu: function () { return wasm_bindgen.kmp_wgpu_has_wgpu(); },
-          createSession: function (canvas, mask) {
-            return wasm_bindgen.KmpWgpuSession.create(canvas, mask | 0);
+          idlCall: function (op, args) {
+            return toI8(wasm_bindgen.kmp_wgpu_idl_call(op | 0, toU8(args)));
+          },
+          idlCallAsync: function (op, args) {
+            return wasm_bindgen.kmp_wgpu_idl_call_async(op | 0, toU8(args)).then(function (out) {
+              return toI8(out);
+            });
+          },
+          idlCanvasCreate: function (canvas, w, h) {
+            return Number(wasm_bindgen.kmp_wgpu_idl_canvas_create_web(canvas, w | 0, h | 0));
           },
         };
       })

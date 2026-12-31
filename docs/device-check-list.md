@@ -76,3 +76,10 @@ npm install && npm run h5-smoke
 - 本地狗粮：`settings.gradle.kts` includeBuild `../kmp-wgpu` + `../kmp-scene-3d` + `../kmp-draco`；宿主 AGP/Gradle **8.13**
 - Ohos：`settings.ohos.gradle.kts` + KBA；coroutines 用 `1.8.0-KBA-002`
 - 签名：仅 `-Psign=true` 时签
+
+
+## 2026-12-31 · kmp-wgpu 0.9 迁移记录
+
+- 四端编译：Core Android / iOS sim / JS / 鸿蒙（`-c settings.ohos.gradle.kts`）全部通过
+- H5：`window.__kmpWgpu` 已切到 0.9 wasm 契约（idlCall / idlCallAsync / idlCanvasCreate），wasm 产物已同步到 `h5App/src/jsMain/resources/kmp-wgpu-native/`
+- 真机/浏览器冒烟结果见 `kmp-wgpu/docs/device-check-list-0.9.md`（由 kmp-wgpu 侧统一登记）
