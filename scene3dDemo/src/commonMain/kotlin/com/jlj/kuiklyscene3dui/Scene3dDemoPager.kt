@@ -84,6 +84,7 @@ private fun Scene3dDemoScreen(
     camera: PerspectiveCamera,
 ) {
     val localPager = LocalActivity.current.getPager() as Pager
+    val statusBarHeight = LocalActivity.current.pageData.statusBarHeight
     var perfText by remember { mutableStateOf("fps=— frameMs=— gpuMs=— draws=— tris=—") }
 
     val spin = remember {
@@ -113,7 +114,7 @@ private fun Scene3dDemoScreen(
         Column(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(12.dp),
+                .padding(top = (statusBarHeight + 12).dp, start = 12.dp, end = 12.dp, bottom = 12.dp),
         ) {
             Text(
                 text = perfText,

@@ -16,6 +16,7 @@
 		7555FF83242A565900829871 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7555FF82242A565900829871 /* ContentView.swift */; };
 		A1B2C3D429A2B001009349F1 /* KRScene3dSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D329A2B001009349F1 /* KRScene3dSurface.swift */; };
 		A1B2C3E129A2B001009349F1 /* KmpWgpuNative.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3E029A2B001009349F1 /* KmpWgpuNative.xcframework */; };
+		A1B2C3F129A2B001009349F1 /* KmpDracoNative.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3F029A2B001009349F1 /* KmpDracoNative.xcframework */; };
 		A1B2C3E329A2B001009349F1 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3E229A2B001009349F1 /* Metal.framework */; };
 		A1B2C3E529A2B001009349F1 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3E429A2B001009349F1 /* QuartzCore.framework */; };
 		FF6B714429A2A174009349F1 /* KuiklyRenderViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = FF6B713F29A2A173009349F1 /* KuiklyRenderViewController.m */; };
@@ -39,6 +40,7 @@
 		7555FF8C242A565B00829871 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A1B2C3D329A2B001009349F1 /* KRScene3dSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KRScene3dSurface.swift; sourceTree = "<group>"; };
 		A1B2C3E029A2B001009349F1 /* KmpWgpuNative.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = KmpWgpuNative.xcframework; path = "../../kmp-wgpu/kmp-wgpu-native/dist/ios/KmpWgpuNative.xcframework"; sourceTree = "<group>"; };
+		A1B2C3F029A2B001009349F1 /* KmpDracoNative.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = KmpDracoNative.xcframework; path = "../../kmp-draco/kmp-draco-native/dist/ios/KmpDracoNative.xcframework"; sourceTree = "<group>"; };
 		A1B2C3E229A2B001009349F1 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
 		A1B2C3E429A2B001009349F1 /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
 		EAD586BEDBD0772EDC4E4B96 /* Pods-iosApp.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-iosApp.release.xcconfig"; path = "Target Support Files/Pods-iosApp/Pods-iosApp.release.xcconfig"; sourceTree = "<group>"; };
@@ -58,6 +60,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1B2C3E129A2B001009349F1 /* KmpWgpuNative.xcframework in Frameworks */,
+				A1B2C3F129A2B001009349F1 /* KmpDracoNative.xcframework in Frameworks */,
 				A1B2C3E329A2B001009349F1 /* Metal.framework in Frameworks */,
 				A1B2C3E529A2B001009349F1 /* QuartzCore.framework in Frameworks */,
 				3FDCFB96518F86B53D4E5ADD /* Pods_iosApp.framework in Frameworks */,
@@ -96,6 +99,7 @@
 			isa = PBXGroup;
 			children = (
 				A1B2C3E029A2B001009349F1 /* KmpWgpuNative.xcframework */,
+				A1B2C3F029A2B001009349F1 /* KmpDracoNative.xcframework */,
 				A1B2C3E229A2B001009349F1 /* Metal.framework */,
 				A1B2C3E429A2B001009349F1 /* QuartzCore.framework */,
 				28A2BBF98AD622240C0C6069 /* Pods_iosApp.framework */,
@@ -196,6 +200,7 @@
 				972A582C11CA0A94A4C34E98 /* [CP] Check Pods Manifest.lock */,
 				7555FF77242A565900829871 /* Sources */,
 				7555FF79242A565900829871 /* Resources */,
+				A1B2C3F229A2B001009349F1 /* Copy Demo Models */,
 				412082966DD7AFE0B53032CB /* Frameworks */,
 				6715C2D1184DF4DA5556ABE1 /* [CP] Embed Pods Frameworks */,
 			);
@@ -254,6 +259,25 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		A1B2C3F229A2B001009349F1 /* Copy Demo Models */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"${SRCROOT}/../scene3dDemo/src/commonMain/assets/models/SittingBox.glb",
+				"${SRCROOT}/../scene3dDemo/src/commonMain/assets/models/LittlestTokyo.glb",
+			);
+			name = "Copy Demo Models";
+			outputPaths = (
+				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/models/SittingBox.glb",
+				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/models/LittlestTokyo.glb",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -e\nSRC=\"${SRCROOT}/../scene3dDemo/src/commonMain/assets/models\"\nDEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/models\"\nmkdir -p \"$DEST\"\ncp -f \"$SRC\"/*.glb \"$DEST/\"\necho \"Copy Demo Models → $DEST\"\n";
+		};
 		6715C2D1184DF4DA5556ABE1 /* [CP] Embed Pods Frameworks */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;

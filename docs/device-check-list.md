@@ -1,5 +1,7 @@
 # KuiklyScene3d · 真机勾选
 
+起服 / 排障 / 全模式矩阵： [CONTRIBUTING.md](../CONTRIBUTING.md) · [Android runbook](specs/kuikly-dev-android/runbook.md) · [H5](specs/kuikly-dev-h5/runbook.md) · [iOS](specs/kuikly-dev-ios/runbook.md) · [Ohos](specs/kuikly-dev-ohos/runbook.md)。
+
 ## 0.1 历史（GpuSurface + UI 外泵 · 不 Central）
 
 对齐当时 `kmp-wgpu` 0.7 + `renderToSurface(GpuSurface)`。**0.2 须四端重验**（下表勾选不自动继承）。

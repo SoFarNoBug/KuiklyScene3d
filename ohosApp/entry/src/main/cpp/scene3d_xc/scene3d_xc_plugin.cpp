@@ -12,6 +12,7 @@
 #include <native_window/external_window.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <mutex>
 #include <string>
@@ -143,6 +144,33 @@ void SyncPerfEnabled(Scene3dXcHost &host)
     }
     const int32_t enabled = host.onPerfRef != nullptr ? 1 : 0;
     Bridge().setPerfEnabled(host.sessionHandle, enabled);
+}
+
+void FirePick(Scene3dXcHost &host, const char *nodeName, float distance, float x, float y, float z)
+{
+    if (host.env == nullptr || host.onPickRef == nullptr) {
+        return;
+    }
+    napi_value obj = nullptr;
+    if (!NapiOk(napi_create_object(host.env, &obj))) {
+        return;
+    }
+    napi_value nameV = nullptr;
+    napi_value distV = nullptr;
+    napi_value xV = nullptr;
+    napi_value yV = nullptr;
+    napi_value zV = nullptr;
+    napi_create_string_utf8(host.env, nodeName != nullptr ? nodeName : "", NAPI_AUTO_LENGTH, &nameV);
+    napi_create_double(host.env, static_cast<double>(distance), &distV);
+    napi_create_double(host.env, static_cast<double>(x), &xV);
+    napi_create_double(host.env, static_cast<double>(y), &yV);
+    napi_create_double(host.env, static_cast<double>(z), &zV);
+    napi_set_named_property(host.env, obj, "nodeName", nameV);
+    napi_set_named_property(host.env, obj, "distance", distV);
+    napi_set_named_property(host.env, obj, "x", xV);
+    napi_set_named_property(host.env, obj, "y", yV);
+    napi_set_named_property(host.env, obj, "z", zV);
+    FireJsObject(host.env, host.onPickRef, obj);
 }
 
 void FirePerf(Scene3dXcHost &host, float fps, float frameMs, int32_t drawCalls, int32_t tris)
@@ -446,11 +474,184 @@ void OnSurfaceDestroyed(OH_NativeXComponent *component, void * /*window*/)
     it->second.readyFired = false;
 }
 
+/**
+ * 配 libraryname 时 ArkTS onTouch 不触发；触摸仅走本回调。
+ * 语义对齐 Android：单指轨道、双指捏合 + 平移；短触 onPick。
+ */
+void DispatchTouchEvent(OH_NativeXComponent *component, void *window)
+{
+    if (component == nullptr) {
+        return;
+    }
+    OH_NativeXComponent_TouchEvent touchEvent;
+    std::memset(&touchEvent, 0, sizeof(touchEvent));
+    if (OH_NativeXComponent_GetTouchEvent(component, window, &touchEvent) !=
+        OH_NATIVEXCOMPONENT_RESULT_SUCCESS) {
+        return;
+    }
+    std::string id = ReadXcId(component);
+    if (id.empty()) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(Scene3dXcMutex());
+    auto it = Scene3dXcHosts().find(id);
+    if (it == Scene3dXcHosts().end()) {
+        return;
+    }
+    Scene3dXcHost &host = it->second;
+    if (host.contentId.empty() || !EnsureBridgeResolved()) {
+        return;
+    }
+    const char *cid = host.contentId.c_str();
+    const uint32_t n = touchEvent.numPoints;
+    constexpr float kTapSlopPx = 12.f;
+    auto pointXY = [&](uint32_t i, float &ox, float &oy) {
+        if (i < n && i < OH_NATIVE_XCOMPONENT_MAX_TOUCH_POINTS_NUMBER) {
+            ox = touchEvent.touchPoints[i].x;
+            oy = touchEvent.touchPoints[i].y;
+        } else {
+            ox = touchEvent.x;
+            oy = touchEvent.y;
+        }
+    };
+
+    switch (touchEvent.type) {
+        case OH_NATIVEXCOMPONENT_DOWN: {
+            host.touchNumPoints = n > 0 ? n : 1u;
+            float x0 = 0.f;
+            float y0 = 0.f;
+            pointXY(0, x0, y0);
+            host.touchLastX = x0;
+            host.touchLastY = y0;
+            host.touchDownX = x0;
+            host.touchDownY = y0;
+            host.touchDragged = false;
+            if (host.touchNumPoints >= 2) {
+                host.touchDragged = true;
+                float x1 = 0.f;
+                float y1 = 0.f;
+                pointXY(1, x1, y1);
+                host.touchLastPanX = (x0 + x1) * 0.5f;
+                host.touchLastPanY = (y0 + y1) * 0.5f;
+                const float dx = x1 - x0;
+                const float dy = y1 - y0;
+                host.touchLastPinchDist = std::sqrt(dx * dx + dy * dy);
+            }
+            break;
+        }
+        case OH_NATIVEXCOMPONENT_MOVE: {
+            if (n >= 2) {
+                host.touchDragged = true;
+                if (!host.gesturesEnabled) {
+                    break;
+                }
+                float x0 = 0.f;
+                float y0 = 0.f;
+                float x1 = 0.f;
+                float y1 = 0.f;
+                pointXY(0, x0, y0);
+                pointXY(1, x1, y1);
+                const float cx = (x0 + x1) * 0.5f;
+                const float cy = (y0 + y1) * 0.5f;
+                const float dxPair = x1 - x0;
+                const float dyPair = y1 - y0;
+                const float dist = std::sqrt(dxPair * dxPair + dyPair * dyPair);
+                // 1→2 指：只重建基准，本帧不施加，避免 pan/zoom 跳飞
+                if (host.touchNumPoints < 2 || host.touchLastPinchDist <= 1.f) {
+                    host.touchLastPanX = cx;
+                    host.touchLastPanY = cy;
+                    host.touchLastPinchDist = dist;
+                    host.touchNumPoints = n;
+                    break;
+                }
+                // 对齐 Android zoom(1/sf)：sf=dist/last → 乘 last/dist
+                const float factor =
+                    (dist > 1.f) ? (host.touchLastPinchDist / dist) : 1.f;
+                // 对齐 Android：捏合进行中不 pan
+                const bool pinching = std::fabs(factor - 1.f) > 0.02f;
+                if (pinching && Bridge().zoomByFactor != nullptr) {
+                    Bridge().zoomByFactor(cid, factor);
+                } else if (!pinching && Bridge().panByPixels != nullptr) {
+                    Bridge().panByPixels(cid, cx - host.touchLastPanX, cy - host.touchLastPanY);
+                }
+                host.touchLastPinchDist = dist;
+                host.touchLastPanX = cx;
+                host.touchLastPanY = cy;
+                host.touchNumPoints = n;
+            } else {
+                float x0 = 0.f;
+                float y0 = 0.f;
+                pointXY(0, x0, y0);
+                // 2→1 指：重建单指基准，本帧不 orbit
+                if (host.touchNumPoints >= 2) {
+                    host.touchLastX = x0;
+                    host.touchLastY = y0;
+                    host.touchNumPoints = 1;
+                    host.touchLastPinchDist = 0.f;
+                    break;
+                }
+                const float totalDx = x0 - host.touchDownX;
+                const float totalDy = y0 - host.touchDownY;
+                if (std::fabs(totalDx) > kTapSlopPx || std::fabs(totalDy) > kTapSlopPx) {
+                    host.touchDragged = true;
+                }
+                if (host.gesturesEnabled && Bridge().orbitByPixels != nullptr) {
+                    Bridge().orbitByPixels(cid, x0 - host.touchLastX, y0 - host.touchLastY);
+                }
+                host.touchLastX = x0;
+                host.touchLastY = y0;
+                host.touchNumPoints = 1;
+            }
+            break;
+        }
+        case OH_NATIVEXCOMPONENT_UP: {
+            float x0 = 0.f;
+            float y0 = 0.f;
+            pointXY(0, x0, y0);
+            const float travelDx = x0 - host.touchDownX;
+            const float travelDy = y0 - host.touchDownY;
+            const float travel = std::sqrt(travelDx * travelDx + travelDy * travelDy);
+            if (!host.touchDragged && travel < kTapSlopPx && host.onPickRef != nullptr &&
+                host.sessionHandle != 0 && Bridge().pick != nullptr) {
+                char nodeName[128] = {0};
+                float distance = 0.f;
+                float wx = 0.f;
+                float wy = 0.f;
+                float wz = 0.f;
+                if (Bridge().pick(
+                        host.sessionHandle,
+                        cid,
+                        x0,
+                        y0,
+                        nodeName,
+                        static_cast<int32_t>(sizeof(nodeName)),
+                        &distance,
+                        &wx,
+                        &wy,
+                        &wz) == 1) {
+                    FirePick(host, nodeName, distance, wx, wy, wz);
+                }
+            }
+            host.touchNumPoints = 0;
+            host.touchLastPinchDist = 0.f;
+            host.touchDragged = false;
+            break;
+        }
+        case OH_NATIVEXCOMPONENT_CANCEL:
+            host.touchNumPoints = 0;
+            host.touchLastPinchDist = 0.f;
+            host.touchDragged = false;
+            break;
+        default:
+            break;
+    }
+}
+
 OH_NativeXComponent_Callback gXcCallback = {
     .OnSurfaceCreated = OnSurfaceCreated,
     .OnSurfaceChanged = OnSurfaceChanged,
     .OnSurfaceDestroyed = OnSurfaceDestroyed,
-    .DispatchTouchEvent = nullptr,
+    .DispatchTouchEvent = DispatchTouchEvent,
 };
 
 Scene3dXcHost *HostFromArg0(napi_env env, napi_callback_info info, size_t minArgs)
@@ -493,8 +694,42 @@ napi_value NapiSetContentId(napi_env env, napi_callback_info info)
     std::string contentId;
     ReadUtf8Arg(env, args[1], contentId);
     // Compose 拥有 Scene3dContentRegistry；壳侧改 contentId 不得 unregister，否则 Ark 重建会掏空登记 → 黑屏
+    if (contentId != host->contentId && EnsureBridgeResolved() && Bridge().invalidateOrbit != nullptr) {
+        if (!host->contentId.empty()) {
+            Bridge().invalidateOrbit(host->contentId.c_str());
+        }
+    }
     host->contentId = contentId;
     host->blockedNotified = false;
+    host->touchNumPoints = 0;
+    return undefined;
+}
+
+napi_value NapiSetGesturesEnabled(napi_env env, napi_callback_info info)
+{
+    size_t argc = 2;
+    napi_value args[2] = {nullptr};
+    napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    napi_value undefined = nullptr;
+    napi_get_undefined(env, &undefined);
+    std::lock_guard<std::mutex> lock(Scene3dXcMutex());
+    Scene3dXcHost *host = HostFromArg0(env, info, 2);
+    if (host == nullptr) {
+        return undefined;
+    }
+    bool enabled = true;
+    if (argc >= 2 && args[1] != nullptr) {
+        napi_valuetype t = napi_undefined;
+        napi_typeof(env, args[1], &t);
+        if (t == napi_boolean) {
+            napi_get_value_bool(env, args[1], &enabled);
+        } else if (t == napi_number) {
+            double n = 1.0;
+            napi_get_value_double(env, args[1], &n);
+            enabled = n != 0.0;
+        }
+    }
+    host->gesturesEnabled = enabled;
     return undefined;
 }
 
@@ -531,8 +766,8 @@ napi_value NapiSetPlaying(napi_env env, napi_callback_info info)
 
 napi_value NapiSetCallbacks(napi_env env, napi_callback_info info)
 {
-    size_t argc = 4;
-    napi_value args[4] = {nullptr};
+    size_t argc = 5;
+    napi_value args[5] = {nullptr};
     napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
     napi_value undefined = nullptr;
     napi_get_undefined(env, &undefined);
@@ -558,6 +793,7 @@ napi_value NapiSetCallbacks(napi_env env, napi_callback_info info)
     replaceRef(host->onReadyRef, 1);
     replaceRef(host->onErrorRef, 2);
     replaceRef(host->onPerfRef, 3);
+    replaceRef(host->onPickRef, 4);
     host->env = env;
     SyncPerfEnabled(*host);
     return undefined;
@@ -583,6 +819,9 @@ napi_value NapiDestroyHost(napi_env env, napi_callback_info info)
         }
         if (it->second.onPerfRef) {
             napi_delete_reference(env, it->second.onPerfRef);
+        }
+        if (it->second.onPickRef) {
+            napi_delete_reference(env, it->second.onPickRef);
         }
         Scene3dXcHosts().erase(it);
     }
@@ -613,6 +852,7 @@ napi_value Init(napi_env env, napi_value exports)
     ExportFn(env, exports, "ensureHost", NapiEnsureHost);
     ExportFn(env, exports, "setContentId", NapiSetContentId);
     ExportFn(env, exports, "setPlaying", NapiSetPlaying);
+    ExportFn(env, exports, "setGesturesEnabled", NapiSetGesturesEnabled);
     ExportFn(env, exports, "setCallbacks", NapiSetCallbacks);
     ExportFn(env, exports, "destroyHost", NapiDestroyHost);
     return exports;

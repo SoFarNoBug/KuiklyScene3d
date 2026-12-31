@@ -17,6 +17,8 @@ struct Scene3dXcHost {
     std::string id;
     std::string contentId;
     bool playing = true;
+    /** 对齐 Compose gesturesEnabled；默认开（ADR 0003）。 */
+    bool gesturesEnabled = true;
 
     int64_t sessionHandle = 0;
     void *nativeWindow = nullptr;
@@ -28,10 +30,22 @@ struct Scene3dXcHost {
     uint64_t lastFrameTsNs = 0;
     uint64_t frameCount = 0;
 
+    /** DispatchTouchEvent 跟踪（配 libraryname 时 ArkTS onTouch 不触发）。 */
+    float touchLastX = 0.f;
+    float touchLastY = 0.f;
+    float touchDownX = 0.f;
+    float touchDownY = 0.f;
+    float touchLastPanX = 0.f;
+    float touchLastPanY = 0.f;
+    float touchLastPinchDist = 0.f;
+    uint32_t touchNumPoints = 0;
+    bool touchDragged = false;
+
     napi_env env = nullptr;
     napi_ref onReadyRef = nullptr;
     napi_ref onErrorRef = nullptr;
     napi_ref onPerfRef = nullptr;
+    napi_ref onPickRef = nullptr;
 
     bool deferJs = false;
     bool pendingReady = false;

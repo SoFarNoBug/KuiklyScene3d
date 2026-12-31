@@ -100,7 +100,42 @@ object Scene3dWgpuOhosBridge {
 
     fun unregisterContent(contentId: String) {
         if (contentId.isNotEmpty()) {
+            Scene3dOrbitSession.invalidate(contentId)
             Scene3dContentRegistry.unregister(contentId)
         }
     }
+
+    fun invalidateOrbit(contentId: String) {
+        Scene3dOrbitSession.invalidate(contentId)
+    }
+
+    fun orbitByPixels(contentId: String, dxPx: Float, dyPx: Float) {
+        Scene3dOrbitSession.orbitByPixels(contentId, dxPx, dyPx)
+    }
+
+    fun zoomByFactor(contentId: String, factor: Float) {
+        Scene3dOrbitSession.zoomByFactor(contentId, factor)
+    }
+
+    fun panByPixels(contentId: String, dxPx: Float, dyPx: Float) {
+        Scene3dOrbitSession.panByPixels(contentId, dxPx, dyPx)
+    }
+
+    /** 视口像素拾取；先 [Engine.setContent] 再 [Engine.pick]。 */
+    fun pick(handle: Long, contentId: String, viewportX: Float, viewportY: Float): Scene3dPickHit? {
+        val session = _sessions[handle] ?: return null
+        val entry = Scene3dContentRegistry.get(contentId) ?: return null
+        session.engine.setContent(entry.scene, entry.camera)
+        val hit = session.engine.pick(viewportX, viewportY) ?: return null
+        val p = hit.worldPoint
+        return Scene3dPickHit(
+            nodeName = hit.node.name,
+            distance = hit.distance,
+            x = p.x,
+            y = p.y,
+            z = p.z,
+        )
+    }
 }
+
+

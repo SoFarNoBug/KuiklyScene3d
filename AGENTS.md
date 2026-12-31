@@ -15,6 +15,18 @@
 2. [CONTEXT.md](CONTEXT.md)
 3. [ADR 0001](docs/adr/0001-kuikly-scene3d-as-ui-adapter.md) · [0002](docs/adr/0002-kuikly-ui-layer-zero-wgpu-0.2.md) · **[0003](docs/adr/0003-complete-viewer-ui-0.5.md)** · 引擎 [ADR 0007](../kmp-scene-3d/docs/adr/0007-complete-rendering-engine-0.5.md)
 4. [docs/device-check-list.md](docs/device-check-list.md) · 引擎 [roadmap](../kmp-scene-3d/docs/roadmap.md)
+5. 起服 / 排障：[CONTRIBUTING.md](CONTRIBUTING.md) → runbook（Android / H5 / iOS / Ohos）
+
+## Runbook
+
+| 端 | 路径 |
+|---|---|
+| 总入口 | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Android | [docs/specs/kuikly-dev-android/runbook.md](docs/specs/kuikly-dev-android/runbook.md) |
+| H5 | [docs/specs/kuikly-dev-h5/runbook.md](docs/specs/kuikly-dev-h5/runbook.md) |
+| iOS | [docs/specs/kuikly-dev-ios/runbook.md](docs/specs/kuikly-dev-ios/runbook.md) |
+| Ohos | [docs/specs/kuikly-dev-ohos/runbook.md](docs/specs/kuikly-dev-ohos/runbook.md) |
+| 引擎核 | [../kmp-scene-3d/docs/runbook.md](../kmp-scene-3d/docs/runbook.md) |
 
 ## 硬规则
 

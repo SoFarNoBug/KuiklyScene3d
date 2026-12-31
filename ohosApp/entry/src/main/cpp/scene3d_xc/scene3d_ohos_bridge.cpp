@@ -63,7 +63,12 @@ bool Scene3dOhosBridgeResolve(Scene3dOhosBridgeApi *outApi)
         !Bind(api.backendId, "scene3d_ohos_bridge_backend_id") ||
         !Bind(api.unregisterContent, "scene3d_ohos_bridge_unregister_content") ||
         !Bind(api.setPerfEnabled, "scene3d_ohos_bridge_set_perf_enabled") ||
-        !Bind(api.takePerf, "scene3d_ohos_bridge_take_perf")) {
+        !Bind(api.takePerf, "scene3d_ohos_bridge_take_perf") ||
+        !Bind(api.invalidateOrbit, "scene3d_ohos_bridge_invalidate_orbit") ||
+        !Bind(api.orbitByPixels, "scene3d_ohos_bridge_orbit_by_pixels") ||
+        !Bind(api.zoomByFactor, "scene3d_ohos_bridge_zoom_by_factor") ||
+        !Bind(api.panByPixels, "scene3d_ohos_bridge_pan_by_pixels") ||
+        !Bind(api.pick, "scene3d_ohos_bridge_pick")) {
         return false;
     }
     *outApi = api;

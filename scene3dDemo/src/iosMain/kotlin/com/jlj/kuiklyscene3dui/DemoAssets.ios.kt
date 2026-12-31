@@ -6,6 +6,7 @@ import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import platform.Foundation.NSBundle
 import platform.Foundation.NSData
+import platform.Foundation.create
 import platform.posix.memcpy
 
 actual object DemoAssets {
@@ -25,7 +26,7 @@ actual object DemoAssets {
         }
         val filePath = NSBundle.mainBundle.pathForResource(name, ext, dir)
             ?: throw IllegalStateException("DemoAssets: NSBundle pathForResource failed: $cleaned")
-        val data = NSData.create(contentsOfFile = filePath)
+        val data = NSData.create(filePath)
             ?: throw IllegalStateException("DemoAssets: NSData read failed: $filePath")
         val len = data.length.toInt()
         if (len <= 0) return ByteArray(0)

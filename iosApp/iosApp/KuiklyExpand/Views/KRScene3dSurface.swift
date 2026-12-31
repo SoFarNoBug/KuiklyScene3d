@@ -11,6 +11,7 @@ public final class KRScene3dSurface: KRView {
     private let metalHost = MetalHostView(frame: .zero)
     private var contentId: String = ""
     private var playing: Bool = true
+    private var gesturesEnabled: Bool = true
     private var readyFired = false
     private var sessionHandle: Int64 = 0
     private var lastW: Int32 = 0
@@ -26,6 +27,7 @@ public final class KRScene3dSurface: KRView {
     @objc public var css_onPerf: KuiklyRenderCallback? {
         didSet { syncPerfListening() }
     }
+    @objc public var css_onPick: KuiklyRenderCallback?
 
     public override init(frame: CGRect) {
         super.init(frame: frame)
@@ -39,6 +41,7 @@ public final class KRScene3dSurface: KRView {
             metalHost.topAnchor.constraint(equalTo: topAnchor),
             metalHost.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
+        installGestures()
     }
 
     @available(*, unavailable)
@@ -54,6 +57,9 @@ public final class KRScene3dSurface: KRView {
     @objc public func setCss_contentId(_ value: NSString?) {
         let next = (value as String?) ?? ""
         if next == contentId { return }
+        if !contentId.isEmpty {
+            Scene3dWgpuIosBridge.shared.invalidateOrbit(contentId: contentId)
+        }
         contentId = next
         NSLog("[KRScene3dSurface] setCss_contentId=%@", next)
     }
@@ -65,6 +71,81 @@ public final class KRScene3dSurface: KRView {
         } else {
             lastFrameTs = 0
         }
+    }
+
+    @objc public func setCss_gesturesEnabled(_ value: NSNumber?) {
+        gesturesEnabled = value?.boolValue ?? true
+    }
+
+    private func installGestures() {
+        metalHost.isUserInteractionEnabled = true
+        let orbitPan = UIPanGestureRecognizer(target: self, action: #selector(onOrbitPan(_:)))
+        orbitPan.maximumNumberOfTouches = 1
+        metalHost.addGestureRecognizer(orbitPan)
+        let translatePan = UIPanGestureRecognizer(target: self, action: #selector(onTranslatePan(_:)))
+        translatePan.minimumNumberOfTouches = 2
+        translatePan.maximumNumberOfTouches = 2
+        metalHost.addGestureRecognizer(translatePan)
+        let pinch = UIPinchGestureRecognizer(target: self, action: #selector(onPinch(_:)))
+        metalHost.addGestureRecognizer(pinch)
+        let tap = UITapGestureRecognizer(target: self, action: #selector(onTapPick(_:)))
+        tap.numberOfTapsRequired = 1
+        tap.numberOfTouchesRequired = 1
+        tap.require(toFail: orbitPan)
+        metalHost.addGestureRecognizer(tap)
+    }
+
+    @objc private func onTapPick(_ gesture: UITapGestureRecognizer) {
+        guard css_onPick != nil, sessionHandle != 0, !contentId.isEmpty else { return }
+        let loc = gesture.location(in: metalHost)
+        let scale = metalHost.contentScaleFactor
+        // Engine.pick 使用 Surface 像素坐标（drawable）
+        let px = Float(loc.x * scale)
+        let py = Float(loc.y * scale)
+        guard let hit = Scene3dWgpuIosBridge.shared.pick(
+            handle: sessionHandle,
+            contentId: contentId,
+            viewportX: px,
+            viewportY: py
+        ) else { return }
+        css_onPick?([
+            "nodeName": hit.nodeName,
+            "distance": hit.distance,
+            "x": hit.x,
+            "y": hit.y,
+            "z": hit.z,
+        ] as NSDictionary)
+    }
+
+    @objc private func onOrbitPan(_ gesture: UIPanGestureRecognizer) {
+        guard gesturesEnabled, !contentId.isEmpty else { return }
+        let t = gesture.translation(in: metalHost)
+        Scene3dWgpuIosBridge.shared.orbitByPixels(
+            contentId: contentId,
+            dxPx: Float(t.x),
+            dyPx: Float(t.y)
+        )
+        gesture.setTranslation(.zero, in: metalHost)
+    }
+
+    @objc private func onTranslatePan(_ gesture: UIPanGestureRecognizer) {
+        guard gesturesEnabled, !contentId.isEmpty else { return }
+        let t = gesture.translation(in: metalHost)
+        Scene3dWgpuIosBridge.shared.panByPixels(
+            contentId: contentId,
+            dxPx: Float(t.x),
+            dyPx: Float(t.y)
+        )
+        gesture.setTranslation(.zero, in: metalHost)
+    }
+
+    @objc private func onPinch(_ gesture: UIPinchGestureRecognizer) {
+        guard gesturesEnabled, !contentId.isEmpty else { return }
+        let scale = Float(gesture.scale)
+        guard scale > 0.01 else { return }
+        // 对齐 Android zoom(1/sf)
+        Scene3dWgpuIosBridge.shared.zoomByFactor(contentId: contentId, factor: 1.0 / scale)
+        gesture.scale = 1
     }
 
     public override func didMoveToWindow() {

@@ -4,7 +4,8 @@ import android.app.Application
 
 class KRApplication : Application() {
 
-    init {
+    override fun onCreate() {
+        super.onCreate()
         application = this
         DemoAndroidAssets.init(this)
     }

@@ -6,7 +6,9 @@
 
 - [ADD] Core `api` 依赖 `kmp-scene-3d-gltf`；一等 `Scene3dGltf.loadInto` / `loadIntoAsync`
 - [ADD] `gesturesEnabled`（默认开）+ Compose/Attr；Android / H5 接 `OrbitController`（轨道/捏合或滚轮）
-- [ADD] `onPick` 事件（短触 → `Engine.pick`）；`onPerf` 透传 `gpuMs`
+- [ADD] iOS / Ohos 查看器手势：`Scene3dOrbitSession` + iOS UIGesture / Ohos `DispatchTouchEvent`（单指轨道、双指捏合+平移）
+- [ADD] `onPick` 事件（短触 → `Engine.pick`）；Android / H5 / iOS / Ohos 四端接线；`onPerf` 透传 `gpuMs`
+- [FIX] 大模（Tokyo）手势后看不到全貌：`OrbitController` 按初始 framing 抬 `maxDistance`（曾默认 80 夹死）；Ohos 双指 1↔2 过渡重基准、捏合中不 pan
 - [NOTE] 引擎侧影/IBL/后处理 GPU 全栈与 tip 门禁仍随引擎 CHANGELOG BLOCKED 项
 
 ## Unreleased / 0.4.0 — 2026-12-29

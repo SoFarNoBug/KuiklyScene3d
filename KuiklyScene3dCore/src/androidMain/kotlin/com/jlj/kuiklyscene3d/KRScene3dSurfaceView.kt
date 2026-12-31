@@ -18,7 +18,6 @@ import com.jlj.kmp.scene3d.FramePump
 import com.jlj.kmp.scene3d.OrbitController
 import com.tencent.kuikly.core.render.android.expand.component.KRView
 import com.tencent.kuikly.core.render.android.export.KuiklyRenderCallback
-import kotlin.math.atan2
 import kotlin.math.sqrt
 import org.json.JSONObject
 
@@ -62,6 +61,8 @@ class KRScene3dSurfaceView(context: Context) : KRView(context), SurfaceHolder.Ca
         object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(detector: ScaleGestureDetector): Boolean {
                 if (!_gesturesEnabled) return false
+                // scaleFactor=current/previous；张开>1。distance↑=画面缩小 → 乘 1/sf。
+                // Tokyo「越缩越大」是 maxDistance 夹死，不是方向反了。
                 ensureOrbit()?.zoom(1f / detector.scaleFactor.coerceIn(0.5f, 2f))
                 applyOrbit()
                 return true
@@ -193,20 +194,9 @@ class KRScene3dSurfaceView(context: Context) : KRView(context), SurfaceHolder.Ca
 
     private fun ensureOrbit(): OrbitController? {
         val cam = Scene3dContentRegistry.get(_contentId)?.camera ?: return null
-        val existing = _orbit
-        if (existing != null) return existing
-        val dx = cam.position.x - cam.target.x
-        val dy = cam.position.y - cam.target.y
-        val dz = cam.position.z - cam.target.z
-        val dist = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(0.2f)
-        val yaw = atan2(dx, dz)
-        val pitch = atan2(dy, sqrt(dx * dx + dz * dz))
-        return OrbitController(
-            target = cam.target,
-            distance = dist,
-            yawRadians = yaw,
-            pitchRadians = pitch,
-        ).also { _orbit = it }
+        _orbit?.let { return it }
+        // 大模 framing 距可能 ≫ 默认 maxDistance=80；统一走 createController 抬上限
+        return Scene3dOrbitSession.createController(cam).also { _orbit = it }
     }
 
     private fun applyOrbit() {
@@ -233,19 +223,29 @@ class KRScene3dSurfaceView(context: Context) : KRView(context), SurfaceHolder.Ca
     override fun surfaceCreated(holder: SurfaceHolder) {
         _surfaceValid = true
         ensureRenderThread()
-        val s = holder.surface
-        val w = surfaceView.width.coerceAtLeast(1)
-        val h = surfaceView.height.coerceAtLeast(1)
-        _surfaceWidth = w
-        _surfaceHeight = h
-        _renderHandler?.post { createEngine(s, w, h) }
+        // 等 surfaceChanged 拿到真实宽高再建引擎；Created 时常见 0×0。
+        val w = surfaceView.width
+        val h = surfaceView.height
+        if (w > 1 && h > 1) {
+            _surfaceWidth = w
+            _surfaceHeight = h
+            val s = holder.surface
+            _renderHandler?.post { createEngine(s, w, h) }
+        }
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-        _surfaceWidth = width.coerceAtLeast(1)
-        _surfaceHeight = height.coerceAtLeast(1)
+        val w = width.coerceAtLeast(1)
+        val h = height.coerceAtLeast(1)
+        _surfaceWidth = w
+        _surfaceHeight = h
+        val s = holder.surface
         _renderHandler?.post {
-            _engine?.resize(_surfaceWidth, _surfaceHeight)
+            if (_engine == null && _surfaceValid) {
+                createEngine(s, w, h)
+            } else {
+                _engine?.resize(w, h)
+            }
         }
     }
 
@@ -277,6 +277,9 @@ class KRScene3dSurfaceView(context: Context) : KRView(context), SurfaceHolder.Ca
             beforeFrame = {
                 val entry = Scene3dContentRegistry.get(_contentId) ?: return@ChoreographerFramePump
                 _engine?.setContent(entry.scene, entry.camera)
+            },
+            onFrameError = { t ->
+                post { fireError("RENDER_FAILED", t.message ?: t::class.simpleName ?: "frame failed") }
             },
         )
         _framePump = pump
@@ -381,6 +384,7 @@ class KRScene3dSurfaceView(context: Context) : KRView(context), SurfaceHolder.Ca
 private class ChoreographerFramePump(
     private val isActive: () -> Boolean,
     private val beforeFrame: () -> Unit,
+    private val onFrameError: (Throwable) -> Unit = {},
 ) : FramePump {
     private var _onFrame: ((Float) -> Unit)? = null
     private var _choreographer: Choreographer? = null
@@ -400,7 +404,8 @@ private class ChoreographerFramePump(
                 try {
                     beforeFrame()
                     frame(dt)
-                } catch (_: Throwable) {
+                } catch (t: Throwable) {
+                    onFrameError(t)
                 }
             }
             if (_onFrame != null) schedule()

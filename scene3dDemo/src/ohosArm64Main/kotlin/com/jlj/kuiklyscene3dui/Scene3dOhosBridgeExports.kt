@@ -98,3 +98,53 @@ fun scene3dOhosBridgeTakePerf(
     outTris?.set(0, sample.triangleApprox)
     return 1
 }
+
+@CName("scene3d_ohos_bridge_invalidate_orbit")
+fun scene3dOhosBridgeInvalidateOrbit(contentId: CPointer<ByteVar>?) {
+    Scene3dWgpuOhosBridge.invalidateOrbit(contentId?.toKString().orEmpty())
+}
+
+@CName("scene3d_ohos_bridge_orbit_by_pixels")
+fun scene3dOhosBridgeOrbitByPixels(contentId: CPointer<ByteVar>?, dxPx: Float, dyPx: Float) {
+    Scene3dWgpuOhosBridge.orbitByPixels(contentId?.toKString().orEmpty(), dxPx, dyPx)
+}
+
+@CName("scene3d_ohos_bridge_zoom_by_factor")
+fun scene3dOhosBridgeZoomByFactor(contentId: CPointer<ByteVar>?, factor: Float) {
+    Scene3dWgpuOhosBridge.zoomByFactor(contentId?.toKString().orEmpty(), factor)
+}
+
+@CName("scene3d_ohos_bridge_pan_by_pixels")
+fun scene3dOhosBridgePanByPixels(contentId: CPointer<ByteVar>?, dxPx: Float, dyPx: Float) {
+    Scene3dWgpuOhosBridge.panByPixels(contentId?.toKString().orEmpty(), dxPx, dyPx)
+}
+
+/**
+ * @return 1 if a hit was written to the out pointers.
+ */
+@CName("scene3d_ohos_bridge_pick")
+fun scene3dOhosBridgePick(
+    handle: Long,
+    contentId: CPointer<ByteVar>?,
+    viewportX: Float,
+    viewportY: Float,
+    nodeNameOut: CPointer<ByteVar>?,
+    nodeNameCap: Int,
+    outDistance: CPointer<FloatVar>?,
+    outX: CPointer<FloatVar>?,
+    outY: CPointer<FloatVar>?,
+    outZ: CPointer<FloatVar>?,
+): Int {
+    val hit = Scene3dWgpuOhosBridge.pick(
+        handle,
+        contentId?.toKString().orEmpty(),
+        viewportX,
+        viewportY,
+    ) ?: return 0
+    writeCString(nodeNameOut, nodeNameCap, hit.nodeName)
+    outDistance?.set(0, hit.distance)
+    outX?.set(0, hit.x)
+    outY?.set(0, hit.y)
+    outZ?.set(0, hit.z)
+    return 1
+}

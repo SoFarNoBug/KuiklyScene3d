@@ -47,14 +47,14 @@ import kotlinx.coroutines.delay
  */
 @Page("models", supportInLocal = true)
 internal class Scene3dModelsPager : BasePager() {
-    // ambient/主光抬高：SittingBox 材质偏暗 + 新 IBL/PBR 路径下中心 luma 易掉到 4 档。
-    private val scene = Scene(ambient = 0.16f).apply {
-        environment = Environment.studio(intensity = 1.05f)
+    // ambient/主光抬高：SittingBox 材质偏暗；GLES 无 cube IBL 时再抬一档保中心 luma。
+    private val scene = Scene(ambient = 0.22f).apply {
+        environment = Environment.studio(intensity = 1.25f)
         addLight(
             DirectionalLight(
                 direction = Vec3(0.35f, -0.85f, -0.4f).normalized(),
                 color = Vec3(1f, 0.98f, 0.95f),
-                intensity = 1.85f,
+                intensity = 2.35f,
                 // 影图狗粮在 lights 页；gallery 关影保轮廓亮度。
                 castShadows = false,
             ),
@@ -63,7 +63,7 @@ internal class Scene3dModelsPager : BasePager() {
             DirectionalLight(
                 direction = Vec3(-0.55f, -0.35f, 0.75f).normalized(),
                 color = Vec3(0.55f, 0.65f, 0.9f),
-                intensity = 0.75f,
+                intensity = 1.05f,
             ),
         )
         // 点光仍保留，宿主/AABB 会按大模重布
@@ -71,7 +71,7 @@ internal class Scene3dModelsPager : BasePager() {
             PointLight(
                 position = Vec3(2.2f, 2.0f, 2.4f),
                 color = Vec3(1f, 0.82f, 0.55f),
-                intensity = 1.35f,
+                intensity = 1.85f,
                 range = 14f,
             ),
         )
@@ -79,7 +79,7 @@ internal class Scene3dModelsPager : BasePager() {
             PointLight(
                 position = Vec3(-2.0f, 1.4f, -1.2f),
                 color = Vec3(0.45f, 0.65f, 1f),
-                intensity = 0.75f,
+                intensity = 1.05f,
                 range = 12f,
             ),
         )
@@ -88,7 +88,7 @@ internal class Scene3dModelsPager : BasePager() {
         position = Vec3(0f, 1.6f, 4.5f),
         target = Vec3(0f, 0.4f, 0f),
         // SittingBox baseColor≈0.06 极暗；负 EV 抬曝光（Renderer packFrame 用 2^(-EV)）。
-        exposureEv = -1.2f,
+        exposureEv = -1.6f,
     )
 
     override fun willInit() {
@@ -112,8 +112,10 @@ private fun Scene3dModelsScreen(
     camera: PerspectiveCamera,
 ) {
     val localPager = LocalActivity.current.getPager() as Pager
+    val statusBarHeight = LocalActivity.current.pageData.statusBarHeight
     var model by remember { mutableStateOf(GalleryModel.SittingBox) }
     var status by remember { mutableStateOf("loading…") }
+    var loadError by remember { mutableStateOf<Pair<String, String>?>(null) }
     var perfText by remember { mutableStateOf("fps=— frameMs=— gpuMs=— draws=— tris=—") }
     var studioOn by remember { mutableStateOf(true) }
     var animPlaying by remember { mutableStateOf(true) }
@@ -127,6 +129,7 @@ private fun Scene3dModelsScreen(
     var animPlayer by remember { mutableStateOf<AnimationPlayer?>(null) }
 
     LaunchedEffect(model) {
+        loadError = null
         status = "loading ${model.label}…"
         animPlayer = null
         animNote = "anim=—"
@@ -159,7 +162,9 @@ private fun Scene3dModelsScreen(
             }
         } catch (t: Throwable) {
             clearGltfImageDecoderOverride()
-            status = "ERR: ${t.message}"
+            val msg = t.message ?: t::class.simpleName ?: "load failed"
+            loadError = "MODEL_LOAD_FAILED" to msg
+            status = "MODEL_LOAD_FAILED"
         }
     }
 
@@ -178,14 +183,16 @@ private fun Scene3dModelsScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        key(model) {
+        key(surfaceRemountKey(model)) {
             Scene3dSurface(
                 scene = scene,
                 camera = camera,
                 modifier = Modifier.fillMaxSize(),
                 playing = true,
                 modelAssetPath = model.path,
+                errorReport = loadError,
                 onError = { code, message ->
+                    loadError = code to message
                     status = "$code: $message"
                 },
                 onPerf = { sample ->
@@ -196,7 +203,7 @@ private fun Scene3dModelsScreen(
         Column(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(12.dp),
+                .padding(top = (statusBarHeight + 12).dp, start = 12.dp, end = 12.dp, bottom = 12.dp),
         ) {
             Text(
                 text = "Models · $status · $animNote · ibl=${if (studioOn) "studio" else "flat"}\n$perfText",

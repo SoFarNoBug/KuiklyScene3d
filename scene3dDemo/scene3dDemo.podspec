@@ -31,6 +31,10 @@ Pod::Spec.new do |spec|
         'PRODUCT_MODULE_NAME' => 'scene3dDemo',
     }
                 
+    # Matches cocoapods { extraSpecAttributes["resources"] } in build.gradle.kts.
+    # DemoAssets.ios reads NSBundle pathForResource under models/*.glb.
+    spec.resources = ['src/commonMain/assets/**']
+
     spec.script_phases = [
         {
             :name => 'Build scene3dDemo',

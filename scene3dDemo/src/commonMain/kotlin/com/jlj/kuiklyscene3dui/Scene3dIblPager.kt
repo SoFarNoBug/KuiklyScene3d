@@ -48,7 +48,8 @@ internal class Scene3dIblPager : BasePager() {
             DirectionalLight(
                 direction = Vec3(-0.2f, -1f, -0.15f).normalized(),
                 color = Vec3(1f, 0.98f, 0.95f),
-                intensity = 0.18f,
+                // GLES 无 cube IBL 时过弱会整页近黑；0.85 仍能看出 Studio ON/OFF 环境差。
+                intensity = 0.85f,
                 castShadows = false,
             ),
         )
@@ -56,8 +57,8 @@ internal class Scene3dIblPager : BasePager() {
         environment = Environment.studio(intensity = 1.2f)
     }
     private val camera = PerspectiveCamera(
-        position = Vec3(0f, 1.4f, 4.2f),
-        target = Vec3(0f, 0.35f, 0f),
+        position = Vec3(0f, 1.35f, 5.8f),
+        target = Vec3(0f, 0.5f, 0f),
     )
 
     override fun willInit() {
@@ -76,6 +77,7 @@ private fun Scene3dIblScreen(
     camera: PerspectiveCamera,
 ) {
     val localPager = LocalActivity.current.getPager() as Pager
+    val statusBarHeight = LocalActivity.current.pageData.statusBarHeight
     var studioOn by remember { mutableStateOf(true) }
     var perfText by remember { mutableStateOf("fps=— frameMs=— gpuMs=— draws=— tris=—") }
 
@@ -93,7 +95,7 @@ private fun Scene3dIblScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        key(studioOn) {
+        key(surfaceRemountKey(studioOn)) {
             Scene3dSurface(
                 scene = scene,
                 camera = camera,
@@ -108,11 +110,11 @@ private fun Scene3dIblScreen(
         Column(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(12.dp),
+                .padding(top = (statusBarHeight + 12).dp, start = 12.dp, end = 12.dp, bottom = 12.dp),
         ) {
             Text(
                 text = "IBL · studio=${if (studioOn) "ON" else "OFF"}\n" +
-                    "$perfText\n期望: ON 时金属球高光/环境感明显强于 OFF",
+                    "$perfText\n期望: 左金属/右介电可见；Vulkan cube IBL，GLES 用 env 色近似",
                 fontSize = 12.sp,
                 color = Color.White,
                 modifier = Modifier
@@ -156,25 +158,26 @@ private fun Scene3dIblScreen(
 }
 
 private fun addIblProps(scene: Scene) {
-    val ground = CuboidGeometry.create(6f, 0.06f, 6f)
+    // GLES 深度常不可靠：不要铺大地面。小垫片只作接触参考。
+    val ground = CuboidGeometry.create(2.6f, 0.05f, 1.2f)
     scene.addNode(
         Node(
             name = "g",
-            position = Vec3(0f, -0.03f, 0f),
+            position = Vec3(0f, -0.025f, 0.35f),
             mesh = ground,
             material = PhysicallyBasedMaterial(
-                baseColorFactor = floatArrayOf(0.35f, 0.36f, 0.38f, 1f),
+                baseColorFactor = floatArrayOf(0.28f, 0.29f, 0.32f, 1f),
                 metallic = 0f,
-                roughness = 0.85f,
+                roughness = 0.9f,
             ),
         ),
     )
     // 用立方体近似「金属球 / 粗糙球」对照（无球体几何）
-    val mesh = CuboidGeometry.create(0.85f, 0.85f, 0.85f)
+    val mesh = CuboidGeometry.create(0.95f, 0.95f, 0.95f)
     scene.addNode(
         Node(
             name = "metal",
-            position = Vec3(-1.1f, 0.45f, 0f),
+            position = Vec3(-0.95f, 0.5f, 0f),
             mesh = mesh,
             material = PhysicallyBasedMaterial(
                 baseColorFactor = floatArrayOf(0.95f, 0.95f, 0.97f, 1f),
@@ -186,12 +189,12 @@ private fun addIblProps(scene: Scene) {
     scene.addNode(
         Node(
             name = "dielectric",
-            position = Vec3(1.1f, 0.45f, 0f),
+            position = Vec3(0.95f, 0.5f, 0f),
             mesh = mesh,
             material = PhysicallyBasedMaterial(
-                baseColorFactor = floatArrayOf(0.55f, 0.2f, 0.15f, 1f),
+                baseColorFactor = floatArrayOf(0.72f, 0.22f, 0.14f, 1f),
                 metallic = 0f,
-                roughness = 0.75f,
+                roughness = 0.55f,
             ),
         ),
     )

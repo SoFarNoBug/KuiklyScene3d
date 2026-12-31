@@ -47,10 +47,10 @@ internal class Scene3dLightsPager : BasePager() {
         environment.intensity = 0.7f
         addShadowGroundAndProp(this)
     }
-    // 竖屏中心裁剪：略俯视、拉近，让地面+柱落在 canvas 中部（smoke luma）。
+    // 竖屏：相机须在地面 AABB 外，避免大地片穿近裁剪面后铺满屏盖住柱子（A50 GLES）。
     private val camera = PerspectiveCamera(
-        position = Vec3(2.4f, 2.1f, 3.4f),
-        target = Vec3(0f, 0.5f, 0f),
+        position = Vec3(3.2f, 2.8f, 4.6f),
+        target = Vec3(0f, 0.55f, 0f),
     )
 
     override fun willInit() {
@@ -75,6 +75,7 @@ private fun Scene3dLightsScreen(
     camera: PerspectiveCamera,
 ) {
     val localPager = LocalActivity.current.getPager() as Pager
+    val statusBarHeight = LocalActivity.current.pageData.statusBarHeight
     var mode by remember {
         applyShadowMode(scene, ShadowMode.Dir)
         mutableStateOf(ShadowMode.Dir)
@@ -87,7 +88,7 @@ private fun Scene3dLightsScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        key(mode, shadowsOn) {
+        key(surfaceRemountKey(mode, shadowsOn)) {
             Scene3dSurface(
                 scene = scene,
                 camera = camera,
@@ -102,11 +103,11 @@ private fun Scene3dLightsScreen(
         Column(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(12.dp),
+                .padding(top = (statusBarHeight + 12).dp, start = 12.dp, end = 12.dp, bottom = 12.dp),
         ) {
             Text(
                 text = "Lights · ${mode.label} shadows=${if (shadowsOn) "ON" else "OFF"}\n" +
-                    "$perfText\n期望: ON 时地面有接触影；OFF 干净",
+                    "$perfText\n期望: 柱+地面可见；Vulkan 上 ON 有接触影，GLES 安全模式无实时影",
                 fontSize = 12.sp,
                 color = Color.White,
                 modifier = Modifier
@@ -170,7 +171,8 @@ private fun ModeChip(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 private fun addShadowGroundAndProp(scene: Scene) {
-    val groundMesh = CuboidGeometry.create(8f, 0.08f, 8f)
+    // 边长 ≤ 相机距离，避免近裁剪撕裂成全屏三角。
+    val groundMesh = CuboidGeometry.create(3.6f, 0.08f, 3.6f)
     scene.addNode(
         Node(
             name = "ground",

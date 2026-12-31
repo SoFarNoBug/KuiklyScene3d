@@ -7,9 +7,11 @@ import scene3dXc from 'libscene3d_xc.so';
 
 const PROP_CONTENT_ID = 'contentId';
 const PROP_PLAYING = 'playing';
+const PROP_GESTURES = 'gesturesEnabled';
 const PROP_ON_READY = 'onReady';
 const PROP_ON_ERROR = 'onError';
 const PROP_ON_PERF = 'onPerf';
+const PROP_ON_PICK = 'onPick';
 
 let gScene3dXcSeq = 0;
 
@@ -20,9 +22,11 @@ export class KRScene3dSurface extends KuiklyRenderBaseView {
   xcId: string = '';
   cssContentId: string = '';
   cssPlaying: boolean = true;
+  cssGesturesEnabled: boolean = true;
   cssOnReady: KuiklyRenderCallback | null = null;
   cssOnError: KuiklyRenderCallback | null = null;
   cssOnPerf: KuiklyRenderCallback | null = null;
+  cssOnPick: KuiklyRenderCallback | null = null;
   private nativeBound: boolean = false;
 
   constructor() {
@@ -50,6 +54,11 @@ export class KRScene3dSurface extends KuiklyRenderBaseView {
         this.cssPlaying = propValue === true || propValue === 1 || propValue === 'true';
         this.pushPlaying();
         return true;
+      case PROP_GESTURES:
+        this.cssGesturesEnabled =
+          propValue === true || propValue === 1 || propValue === 'true' || propValue === '1';
+        this.pushGestures();
+        return true;
       case PROP_ON_READY:
         this.cssOnReady = propValue as KuiklyRenderCallback;
         this.pushCallbacks();
@@ -60,6 +69,10 @@ export class KRScene3dSurface extends KuiklyRenderBaseView {
         return true;
       case PROP_ON_PERF:
         this.cssOnPerf = propValue as KuiklyRenderCallback;
+        this.pushCallbacks();
+        return true;
+      case PROP_ON_PICK:
+        this.cssOnPick = propValue as KuiklyRenderCallback;
         this.pushCallbacks();
         return true;
       default:
@@ -80,6 +93,7 @@ export class KRScene3dSurface extends KuiklyRenderBaseView {
       this.pushCallbacks();
       this.pushContentId();
       this.pushPlaying();
+      this.pushGestures();
       this.nativeBound = true;
     } catch (e) {
       this.fireLocalError('BLOCKED', `libscene3d_xc unavailable: ${String(e)}`);
@@ -113,6 +127,14 @@ export class KRScene3dSurface extends KuiklyRenderBaseView {
     }
   }
 
+  private pushGestures(): void {
+    try {
+      scene3dXc.setGesturesEnabled(this.xcId, this.cssGesturesEnabled);
+    } catch (_e) {
+      // ignore
+    }
+  }
+
   private pushCallbacks(): void {
     try {
       const self = this;
@@ -131,6 +153,11 @@ export class KRScene3dSurface extends KuiklyRenderBaseView {
         (payload: object) => {
           if (self.cssOnPerf) {
             self.cssOnPerf(payload as KRAny);
+          }
+        },
+        (payload: object) => {
+          if (self.cssOnPick) {
+            self.cssOnPick(payload as KRAny);
           }
         }
       );

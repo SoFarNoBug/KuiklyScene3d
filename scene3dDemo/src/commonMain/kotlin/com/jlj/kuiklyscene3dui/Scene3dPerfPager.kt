@@ -48,17 +48,18 @@ import kotlin.math.sin
 @Page("perf", supportInLocal = true)
 internal class Scene3dPerfPager : BasePager() {
     private val engine = Engine()
-    private val scene = engine.createScene(ambient = 0.1f).apply {
+    private val scene = engine.createScene(ambient = 0.18f).apply {
         addLight(
             DirectionalLight(
                 direction = Vec3(-0.35f, -1f, -0.25f),
                 color = Vec3(1f, 0.98f, 0.95f),
-                intensity = 1.4f,
+                intensity = 1.75f,
             ),
         )
     }
+    // S1 36 外圈约 ±2.7；拉远避免竖屏裁切/GLES 深度失效时整屏近黑。
     private val camera = PerspectiveCamera(
-        position = Vec3(0f, 2.2f, 7.5f),
+        position = Vec3(0f, 3.2f, 11f),
         target = Vec3(0f, 0f, 0f),
     )
 
@@ -84,6 +85,7 @@ private fun Scene3dPerfScreen(
     camera: PerspectiveCamera,
 ) {
     val localPager = LocalActivity.current.getPager() as Pager
+    val statusBarHeight = LocalActivity.current.pageData.statusBarHeight
     var load by remember {
         applyPerfLoad(scene, PerfLoad.S1_9)
         mutableStateOf(PerfLoad.S1_9)
@@ -107,8 +109,8 @@ private fun Scene3dPerfScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // H5 分堆：负载切换后须重建 View，否则宿主仍吃初次 bridgeSceneJson。
-        key(load) {
+        // H5 分堆须按负载重建 View；Android/原生同 Scene 引用，禁止拆 Surface。
+        key(surfaceRemountKey(load)) {
             Scene3dSurface(
                 scene = scene,
                 camera = camera,
@@ -124,10 +126,10 @@ private fun Scene3dPerfScreen(
         Column(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(12.dp),
+                .padding(top = (statusBarHeight + 12).dp, start = 12.dp, end = 12.dp, bottom = 12.dp),
         ) {
             Text(
-                text = "Perf · ${load.label}\n$perfText\n期望: Android gpuMs=有限正数(OK)；H5 可 NaN",
+                text = "Perf · ${load.label}\n$perfText\n期望: Vulkan/有 TIMESTAMP 时 gpuMs>0；GLES/H5 可 NaN",
                 fontSize = 12.sp,
                 color = Color.White,
                 modifier = Modifier
@@ -174,7 +176,8 @@ private fun applyPerfLoad(scene: Scene, load: PerfLoad) {
     when (load) {
         PerfLoad.S0 -> Unit
         PerfLoad.S1_9 -> addCubeGrid(scene, count = 9, spacing = 1.35f)
-        PerfLoad.S1_36 -> addCubeGrid(scene, count = 36, spacing = 1.15f)
+        // 略收间距：6×6 过大时竖屏+GLES 易裁切/糊成近黑。
+        PerfLoad.S1_36 -> addCubeGrid(scene, count = 36, spacing = 0.95f)
     }
 }
 
@@ -190,26 +193,30 @@ private fun addCubeGrid(scene: Scene, count: Int, spacing: Float) {
     }
     val mesh = CuboidGeometry.create(0.7f, 0.7f, 0.7f)
     val half = (side - 1) * spacing * 0.5f
+    // GLES 无 cube IBL：高 metallic 近黑；perf 网格用低金属保证可见。
+    val palette = Array(4) { i ->
+        val t = i / 3f
+        PhysicallyBasedMaterial(
+            baseColorFactor = floatArrayOf(
+                0.45f + 0.45f * t,
+                0.40f + 0.35f * (1f - t),
+                0.50f + 0.25f * sin(t * 6.28f).toFloat(),
+                1f,
+            ),
+            metallic = 0.08f,
+            roughness = 0.35f + 0.4f * t,
+        )
+    }
     var index = 0
     for (z in 0 until side) {
         for (x in 0 until side) {
             if (index >= count) return
-            val t = index / count.toFloat()
             scene.addNode(
                 Node(
                     name = "c$index",
                     position = Vec3(x * spacing - half, 0f, z * spacing - half),
                     mesh = mesh,
-                    material = PhysicallyBasedMaterial(
-                        baseColorFactor = floatArrayOf(
-                            0.25f + 0.6f * t,
-                            0.35f + 0.4f * (1f - t),
-                            0.55f + 0.3f * sin(t * 6.28f).toFloat(),
-                            1f,
-                        ),
-                        metallic = 0.05f + 0.7f * cos(t * 3.14f).toFloat().coerceIn(0f, 1f),
-                        roughness = 0.25f + 0.55f * t,
-                    ),
+                    material = palette[index % palette.size],
                 ),
             )
             index++

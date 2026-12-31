@@ -147,6 +147,15 @@ npm run h5-smoke     # 全量 rebuild + Playwright 双 oracle → build/h5-smoke
 
 勾选表：[docs/device-check-list.md](docs/device-check-list.md)。
 
+完整起服 / 排障 / 全模式矩阵见 **[CONTRIBUTING.md](CONTRIBUTING.md)** 与：
+
+| 端 | runbook |
+|---|---|
+| Android | [docs/specs/kuikly-dev-android/runbook.md](docs/specs/kuikly-dev-android/runbook.md) |
+| H5 | [docs/specs/kuikly-dev-h5/runbook.md](docs/specs/kuikly-dev-h5/runbook.md) |
+| iOS | [docs/specs/kuikly-dev-ios/runbook.md](docs/specs/kuikly-dev-ios/runbook.md) |
+| Ohos | [docs/specs/kuikly-dev-ohos/runbook.md](docs/specs/kuikly-dev-ohos/runbook.md) |
+
 ---
 
 ## FAQ
@@ -173,6 +182,6 @@ npm run h5-smoke     # 全量 rebuild + Playwright 双 oracle → build/h5-smoke
 | [`scene3dDemo/`](scene3dDemo/) | 狗粮 `home` |
 | [`androidApp/`](androidApp/) · [`iosApp/`](iosApp/) · [`ohosApp/`](ohosApp/) · [`h5App/`](h5App/) | 四端壳 |
 | [`static_server/`](static_server/) | H5 `8083` |
-| [`CONTEXT.md`](CONTEXT.md) · [`docs/adr/`](docs/adr/) · [`docs/device-check-list.md`](docs/device-check-list.md) | 术语 / 决策 / 勾选 |
+| [`CONTEXT.md`](CONTEXT.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`docs/adr/`](docs/adr/) · [`docs/device-check-list.md`](docs/device-check-list.md) · [`docs/specs/kuikly-dev-*/runbook.md`](docs/specs/) | 术语 / 起服 / 决策 / 勾选 |
 
 引擎核 → **[kmp-scene-3d](../kmp-scene-3d)**

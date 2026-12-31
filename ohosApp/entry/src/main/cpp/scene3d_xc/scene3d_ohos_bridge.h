@@ -22,6 +22,21 @@ typedef void (*Scene3dOhosBridgeUnregisterContentFn)(const char *contentId);
 typedef void (*Scene3dOhosBridgeSetPerfEnabledFn)(int64_t handle, int32_t enabled);
 typedef int (*Scene3dOhosBridgeTakePerfFn)(
     int64_t handle, float *outFps, float *outFrameMs, int32_t *outDrawCalls, int32_t *outTris);
+typedef void (*Scene3dOhosBridgeInvalidateOrbitFn)(const char *contentId);
+typedef void (*Scene3dOhosBridgeOrbitByPixelsFn)(const char *contentId, float dxPx, float dyPx);
+typedef void (*Scene3dOhosBridgeZoomByFactorFn)(const char *contentId, float factor);
+typedef void (*Scene3dOhosBridgePanByPixelsFn)(const char *contentId, float dxPx, float dyPx);
+typedef int (*Scene3dOhosBridgePickFn)(
+    int64_t handle,
+    const char *contentId,
+    float viewportX,
+    float viewportY,
+    char *nodeNameOut,
+    int32_t nodeNameCap,
+    float *outDistance,
+    float *outX,
+    float *outY,
+    float *outZ);
 
 struct Scene3dOhosBridgeApi {
     Scene3dOhosBridgeCreateFn create;
@@ -34,6 +49,11 @@ struct Scene3dOhosBridgeApi {
     Scene3dOhosBridgeUnregisterContentFn unregisterContent;
     Scene3dOhosBridgeSetPerfEnabledFn setPerfEnabled;
     Scene3dOhosBridgeTakePerfFn takePerf;
+    Scene3dOhosBridgeInvalidateOrbitFn invalidateOrbit;
+    Scene3dOhosBridgeOrbitByPixelsFn orbitByPixels;
+    Scene3dOhosBridgeZoomByFactorFn zoomByFactor;
+    Scene3dOhosBridgePanByPixelsFn panByPixels;
+    Scene3dOhosBridgePickFn pick;
 };
 
 bool Scene3dOhosBridgeResolve(Scene3dOhosBridgeApi *outApi);

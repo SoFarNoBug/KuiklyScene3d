@@ -719,18 +719,7 @@ class KRScene3dSurfaceView : IKuiklyRenderViewExport {
     private fun ensureOrbit(): com.jlj.kmp.scene3d.OrbitController? {
         val cam = Scene3dContentRegistry.get(_contentId)?.camera ?: return null
         _orbit?.let { return it }
-        val dx = cam.position.x - cam.target.x
-        val dy = cam.position.y - cam.target.y
-        val dz = cam.position.z - cam.target.z
-        val dist = kotlin.math.sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(0.2f)
-        val yaw = kotlin.math.atan2(dx, dz)
-        val pitch = kotlin.math.atan2(dy, kotlin.math.sqrt(dx * dx + dz * dz))
-        return com.jlj.kmp.scene3d.OrbitController(
-            target = cam.target,
-            distance = dist,
-            yawRadians = yaw,
-            pitchRadians = pitch,
-        ).also { _orbit = it }
+        return Scene3dOrbitSession.createController(cam).also { _orbit = it }
     }
 
     private fun applyOrbit() {

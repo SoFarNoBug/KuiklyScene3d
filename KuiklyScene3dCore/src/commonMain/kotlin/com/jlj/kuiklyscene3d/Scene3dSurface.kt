@@ -1,12 +1,25 @@
 package com.jlj.kuiklyscene3d
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.jlj.kmp.scene3d.FramePerfSample
 import com.jlj.kmp.scene3d.PerspectiveCamera
 import com.jlj.kmp.scene3d.Scene
 import com.tencent.kuikly.compose.extension.MakeKuiklyComposeNode
+import com.tencent.kuikly.compose.foundation.background
+import com.tencent.kuikly.compose.foundation.layout.Box
 import com.tencent.kuikly.compose.foundation.layout.fillMaxSize
+import com.tencent.kuikly.compose.foundation.layout.padding
+import com.tencent.kuikly.compose.material3.Text
+import com.tencent.kuikly.compose.ui.Alignment
 import com.tencent.kuikly.compose.ui.Modifier
+import com.tencent.kuikly.compose.ui.graphics.Color
+import com.tencent.kuikly.compose.ui.unit.dp
+import com.tencent.kuikly.compose.ui.unit.sp
 import com.tencent.kuikly.core.base.ComposeAttr
 import com.tencent.kuikly.core.base.ComposeEvent
 import com.tencent.kuikly.core.base.DeclarativeBaseView
@@ -117,6 +130,7 @@ fun ViewContainer<*, *>.Scene3dSurface(init: Scene3dSurfaceView.() -> Unit) {
 
 /**
  * Compose 入口：登记 [scene]/[camera]，驱动原生 [KRScene3dSurface] 帧泵。
+ * 显式失败（CREATE/RENDER/MODEL_LOAD/BRIDGE_DECODE 等，以及同堆 [errorReport]）默认叠大红字。
  */
 @Composable
 fun Scene3dSurface(
@@ -129,6 +143,11 @@ fun Scene3dSurface(
     /** H5 宿主真模路径；同堆端可传但 View 不读。 */
     modelAssetPath: String? = null,
     gesturesEnabled: Boolean = Scene3dSurfaceAttr.DEFAULT_GESTURES,
+    /**
+     * 同堆业务错误注入（code to message），与原生 onError 共用大红字。
+     * 非空则覆盖 banner；传 null 不主动清（避免盖住尚未处理的原生 onError）。
+     */
+    errorReport: Pair<String, String>? = null,
     onReady: (() -> Unit)? = null,
     onError: ((code: String, message: String) -> Unit)? = null,
     onPerf: ((FramePerfSample) -> Unit)? = null,
@@ -136,51 +155,76 @@ fun Scene3dSurface(
 ) {
     val contentId = Scene3dContentRegistry.register(scene, camera)
     val bridgeJson = Scene3dBridgeCodec.encode(scene, camera)
-    MakeKuiklyComposeNode<Scene3dSurfaceView>(
-        factory = { Scene3dSurfaceView() },
-        modifier = modifier.fillMaxSize(),
-        viewUpdate = { view ->
-            view.getViewAttr().apply {
-                // bridge 先于 contentId：H5 宿主可在设 id 时立刻重建
-                bridgeSceneJson(bridgeJson)
-                contentId(contentId)
-                playing(playing)
-                spinPhasePerIndex(spinPhasePerIndex)
-                spinSpeed(spinSpeed)
-                modelAsset(modelAssetPath.orEmpty())
-                gesturesEnabled(gesturesEnabled)
-            }
-            view.getViewEvent().apply {
-                onReady {
-                    onReady?.invoke()
+    var errorBanner by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(contentId, modelAssetPath) {
+        errorBanner = null
+    }
+    LaunchedEffect(errorReport) {
+        val report = errorReport ?: return@LaunchedEffect
+        val code = report.first
+        val message = report.second
+        errorBanner = if (code.isNotEmpty()) "$code\n$message" else message.ifBlank { "UNKNOWN_ERROR" }
+    }
+    Box(modifier = modifier.fillMaxSize()) {
+        MakeKuiklyComposeNode<Scene3dSurfaceView>(
+            factory = { Scene3dSurfaceView() },
+            modifier = Modifier.fillMaxSize(),
+            viewUpdate = { view ->
+                view.getViewAttr().apply {
+                    // bridge 先于 contentId：H5 宿主可在设 id 时立刻重建
+                    bridgeSceneJson(bridgeJson)
+                    contentId(contentId)
+                    playing(playing)
+                    spinPhasePerIndex(spinPhasePerIndex)
+                    spinSpeed(spinSpeed)
+                    modelAsset(modelAssetPath.orEmpty())
+                    gesturesEnabled(gesturesEnabled)
                 }
-                onError { json ->
-                    onError?.invoke(
-                        json.optString("code", ""),
-                        json.optString("message", ""),
-                    )
+                view.getViewEvent().apply {
+                    onReady {
+                        errorBanner = null
+                        onReady?.invoke()
+                    }
+                    onError { json ->
+                        val code = json.optString("code", "")
+                        val message = json.optString("message", "")
+                        errorBanner = if (code.isNotEmpty()) "$code\n$message" else message.ifBlank { "UNKNOWN_ERROR" }
+                        onError?.invoke(code, message)
+                    }
+                    onPerf { json ->
+                        onPerf?.invoke(
+                            FramePerfSample(
+                                fps = json.optDouble("fps", 0.0).toFloat(),
+                                frameMs = json.optDouble("frameMs", 0.0).toFloat(),
+                                drawCalls = json.optInt("drawCalls", 0),
+                                triangleApprox = json.optInt("triangleApprox", 0),
+                                gpuMs = json.optDouble("gpuMs", Double.NaN).toFloat(),
+                            ),
+                        )
+                    }
+                    onPick { json ->
+                        onPick?.invoke(
+                            json.optString("nodeName", ""),
+                            json.optDouble("distance", 0.0).toFloat(),
+                            json.optDouble("x", 0.0).toFloat(),
+                            json.optDouble("y", 0.0).toFloat(),
+                            json.optDouble("z", 0.0).toFloat(),
+                        )
+                    }
                 }
-                onPerf { json ->
-                    onPerf?.invoke(
-                        FramePerfSample(
-                            fps = json.optDouble("fps", 0.0).toFloat(),
-                            frameMs = json.optDouble("frameMs", 0.0).toFloat(),
-                            drawCalls = json.optInt("drawCalls", 0),
-                            triangleApprox = json.optInt("triangleApprox", 0),
-                            gpuMs = json.optDouble("gpuMs", Double.NaN).toFloat(),
-                        ),
-                    )
-                }
-                onPick { json ->
-                    onPick?.invoke(
-                        json.optString("nodeName", ""),
-                        json.optDouble("distance", 0.0).toFloat(),
-                        json.optDouble("x", 0.0).toFloat(),
-                        json.optDouble("y", 0.0).toFloat(),
-                        json.optDouble("z", 0.0).toFloat(),
-                    )
-                }
-            }
-        },
-    )
+            },
+        )
+        val banner = errorBanner
+        if (banner != null) {
+            Text(
+                text = banner,
+                color = Color.Red,
+                fontSize = 20.sp,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .background(Color(0xCC000000))
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            )
+        }
+    }
 }
