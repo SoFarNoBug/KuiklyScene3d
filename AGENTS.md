@@ -9,13 +9,17 @@
 - Demo：`home` / `models`（SittingBox·Tokyo）/ `lights` / `perf`；H5 `npm run h5-smoke`
 - 门禁：[`docs/device-check-list.md`](docs/device-check-list.md) · Tokyo [`docs/reviews/device-check-list/tokyo-h5-parity.md`](docs/reviews/device-check-list/tokyo-h5-parity.md)
 
-## 接手阅读顺序
+## 文档角色（按读者）
 
-1. 本文件
-2. [CONTEXT.md](CONTEXT.md)
-3. [ADR 0001](docs/adr/0001-kuikly-scene3d-as-ui-adapter.md) · [0002](docs/adr/0002-kuikly-ui-layer-zero-wgpu-0.2.md) · **[0003](docs/adr/0003-complete-viewer-ui-0.5.md)** · 引擎 [ADR 0007](../kmp-scene-3d/docs/adr/0007-complete-rendering-engine-0.5.md)
-4. [docs/device-check-list.md](docs/device-check-list.md) · 引擎 [roadmap](../kmp-scene-3d/docs/roadmap.md)
-5. 起服 / 排障：[CONTRIBUTING.md](CONTRIBUTING.md) → runbook（Android / H5 / iOS / Ohos）
+| 你是 | 打开 |
+|---|---|
+| 路人 / AI 检索：这是什么、支持哪些平台与能力 | [README.md](README.md)（项目门面） |
+| 接入方 / 宿主编码 AI：全部公开 API 与用法 | [docs/guide.md](docs/guide.md)（接入指南） |
+| 维护者 / 编码与构建 AI：架构、起服、编译门、H5 冒烟、发版 | **[CONTRIBUTING.md](CONTRIBUTING.md)** + 本文件（AI 硬规则） |
+| 各端起服与排障细则 | [docs/specs/kuikly-dev-*/runbook.md](docs/specs/) |
+| 术语 / 决策 / 门禁 / 进度 | [CONTEXT.md](CONTEXT.md) · [docs/adr/](docs/adr/) · [docs/device-check-list.md](docs/device-check-list.md) · [CHANGELOG.md](CHANGELOG.md) |
+
+接手阅读顺序：本文件 → [CONTRIBUTING.md](CONTRIBUTING.md) → [CONTEXT.md](CONTEXT.md) → [ADR 0001](docs/adr/0001-kuikly-scene3d-as-ui-adapter.md) · [0002](docs/adr/0002-kuikly-ui-layer-zero-wgpu-0.2.md) · **[0003](docs/adr/0003-complete-viewer-ui-0.5.md)** · 引擎 [ADR 0007](../kmp-scene-3d/docs/adr/0007-complete-rendering-engine-0.5.md) → [docs/device-check-list.md](docs/device-check-list.md)。
 
 ## Runbook
 
