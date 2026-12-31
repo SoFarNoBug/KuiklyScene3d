@@ -81,5 +81,7 @@ npm install && npm run h5-smoke
 ## 2026-12-31 · kmp-wgpu 0.9 迁移记录
 
 - 四端编译：Core Android / iOS sim / JS / 鸿蒙（`-c settings.ohos.gradle.kts`）全部通过
-- H5：`window.__kmpWgpu` 已切到 0.9 wasm 契约（idlCall / idlCallAsync / idlCanvasCreate），wasm 产物已同步到 `h5App/src/jsMain/resources/kmp-wgpu-native/`
-- 真机/浏览器冒烟结果见 `kmp-wgpu/docs/device-check-list-0.9.md`（由 kmp-wgpu 侧统一登记）
+- H5：`window.__kmpWgpu` 已切到 0.9 wasm 契约（idlCall / idlCallAsync / idlCanvasCreate），wasm 产物已同步到 `h5App/src/jsMain/resources/kmp-wgpu-native/`；`npm run h5-smoke` ALL PASS 4/4 页
+- Android 三星 SM-A505F 真机、鸿蒙 Mate 60 Pro 真机、iOS iPhone Duo 模拟器：`SmokeRunner.runAll(ctx)` 10/10 PASS（含原生画布 present）+ 首页 PBR 立方体渲染可见；iOS 物理真机未跑
+- 真机/浏览器冒烟详细结果见 `kmp-wgpu/docs/device-check-list-0.9.md`（由 kmp-wgpu 侧统一登记）
+- 顺带修复：`ohosApp/entry/src/main/cpp/types/libscene3d_xc/index.d.ts` 重复 `onPick` 参数（曾阻断 ArkTS 编译）

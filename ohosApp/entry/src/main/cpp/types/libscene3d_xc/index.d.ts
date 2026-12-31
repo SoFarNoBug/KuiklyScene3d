@@ -8,6 +8,5 @@ export const setCallbacks: (
   onError?: (payload: object) => void,
   onPerf?: (payload: object) => void,
   onPick?: (payload: object) => void
-  onPick?: (payload: object) => void
 ) => void;
 export const destroyHost: (id: string) => void;
